@@ -1,0 +1,73 @@
+rules_version = '2';
+
+// Gussuri の Firestore セキュリティルール
+//
+// アプリはユーザー認証を使わず、デバイス固有ID をトップレベルのコレクション名にしている。
+//   {deviceId}/{yyyy}                ← 年ドキュメント { year: int }
+//   {deviceId}/{yyyy}/{MM}/{dd}      ← 1日分の睡眠記録
+//   tips/{id}                        ← 読み取り専用の Tips
+//
+// このルールでは、アプリが実際に使うパスとデータ形式以外をすべて拒否する。
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Tips（読み取り専用。編集はコンソールから行う） ----------
+    match /tips/{tipId} {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // ---------- 睡眠記録 ----------
+    function isDeviceId(id) {
+      // tips など予約名を除外し、長さを制限する
+      return id != 'tips' && id.size() >= 8 && id.size() <= 128;
+    }
+
+    function isYear(y) {
+      return y.matches('^[0-9]{4}$');
+    }
+
+    function isMonth(m) {
+      return m.matches('^(0[1-9]|1[0-2])$');
+    }
+
+    function isDay(d) {
+      return d.matches('^(0[1-9]|[12][0-9]|3[01])$');
+    }
+
+    // 古い記録には時刻が文字列で入っているものがあり、編集画面はそれをそのまま書き戻すため両方許可する
+    function isTime(v) {
+      return v is timestamp || v is string;
+    }
+
+    function isValidSleepRecord(data) {
+      return data.keys().hasOnly(['bed_time', 'get_up_time', 'dysfunction', 'SOL', 'WASO', 'NOA', 'TASAFA'])
+        && data.keys().hasAll(['bed_time', 'get_up_time', 'dysfunction'])
+        && isTime(data.bed_time)
+        && isTime(data.get_up_time)
+        && data.dysfunction is int
+        && data.dysfunction >= 0 && data.dysfunction <= 10
+        && (!('SOL' in data) || (data.SOL is string && data.SOL.size() <= 100))
+        && (!('WASO' in data) || (data.WASO is string && data.WASO.size() <= 100))
+        && (!('TASAFA' in data) || (data.TASAFA is string && data.TASAFA.size() <= 100))
+        && (!('NOA' in data) || (data.NOA is int && data.NOA >= 0 && data.NOA <= 100));
+    }
+
+    // 年ドキュメント: { year: int } のみ
+    match /{deviceId}/{year} {
+      allow get: if isDeviceId(deviceId) && isYear(year);
+      allow create, update: if isDeviceId(deviceId) && isYear(year)
+        && request.resource.data.keys().hasOnly(['year'])
+        && request.resource.data.year == int(year);
+      allow list, delete: if false;
+
+      // 1日分の記録。月単位の一覧取得（カレンダー・CSV/PDF出力）を許可する
+      match /{month}/{day} {
+        allow get, list: if isDeviceId(deviceId) && isYear(year) && isMonth(month);
+        allow create, update: if isDeviceId(deviceId) && isYear(year) && isMonth(month) && isDay(day)
+          && isValidSleepRecord(request.resource.data);
+        allow delete: if false;
+      }
+    }
+  }
+}
