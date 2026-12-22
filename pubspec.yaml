@@ -12,8 +12,8 @@ dependencies:
     sdk: flutter
   cupertino_icons: ^1.0.8
   flutter_screenutil: ^5.9.3
-  firebase_core: ^4.9.0
-  cloud_firestore: ^6.4.1
+  firebase_core: ^4.15.2
+  cloud_firestore: ^6.10.2
   device_info_plus: ^12.3.0
   intl: ^0.20.2
   table_calendar: ^3.2.0
@@ -28,7 +28,7 @@ dependencies:
   url_launcher: ^6.3.2
   provider: ^6.1.5
   csv: ^6.0.0
-  firebase_crashlytics: ^5.2.2
+  firebase_crashlytics: ^5.4.1
   flutter_secure_storage: ^9.0.0
   shared_preferences: ^2.3.0
   share_plus: ^10.0.0
