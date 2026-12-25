@@ -46,11 +46,10 @@ class SleepDayRecord {
 
   /// The input screen stores bed/get-up times on the same calendar date, so a
   /// get-up time earlier than the bed time means the next morning (same rule
-  /// as input.dart / edit.dart / calendar.dart).
-  int get timeInBedMinutes {
-    final minutes = getUpTime.difference(bedTime).inMinutes;
-    return minutes < 0 ? minutes + 24 * 60 : minutes;
-  }
+  /// as input.dart / edit.dart / calendar.dart). Taken modulo 24h so that
+  /// records whose two dates drifted apart still give a 0–24h duration.
+  int get timeInBedMinutes =>
+      getUpTime.difference(bedTime).inMinutes % (24 * 60);
 
   int get sleepTimeMinutes =>
       (timeInBedMinutes - sleepOnsetMinutes - wakeToRiseMinutes - wasoTotalMinutes)
@@ -66,12 +65,21 @@ int _catToMin(String? v) => switch (v) {
   _       => 0,
 };
 
+/// Human-readable label for a duration category ('61-' → '61分以上').
+String _catLabel(String v) => v == '61-' ? '61分以上' : '$v分';
+
 // ─── Generator ─────────────────────────────────────────────────────────────────
 
 class SleepLogPdfGenerator {
   static const _rowsPerPage = 14;
 
-  // Layout (A4 portrait, 20pt margins → availableWidth ≈ 555pt)
+  // Layout: A4 portrait with 20pt margins (availableWidth ≈ 555pt). The
+  // margins must live in the page format itself — PdfPageFormat.a4 carries
+  // 2cm defaults, and pw.Page(margin: …) does not change
+  // ctx.page.pageFormat.availableWidth, which the grid width is derived from.
+  static final _pageFormat = PdfPageFormat.a4.copyWith(
+    marginTop: 20, marginBottom: 20, marginLeft: 20, marginRight: 20,
+  );
   static const double _dateColW    = 50.0;
   static const double _summaryColW = 72.0;
   static const double _headerH     = 11.0;
@@ -129,8 +137,7 @@ class SleepLogPdfGenerator {
 
     for (var i = 0; i < pages.length; i++) {
       pdf.addPage(pw.Page(
-        pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(20),
+        pageFormat: _pageFormat,
         build: (ctx) => _buildPage(
           ctx, pages[i], byDay, font,
           isFirst: i == 0,
@@ -331,13 +338,14 @@ class SleepLogPdfGenerator {
     pw.Font font,
     double gridW,
   ) {
-    double bedX = 0, getUpX = 0, sleepStartX = 0, sleepEndX = 0;
+    // Axis minutes, unwrapped (may exceed 1440; _paintBand wraps them).
+    var bedStart = 0, bedEnd = 0;
     if (r != null) {
-      bedX        = _timeToX(r.bedTime, gridW);
-      getUpX      = _timeToX(r.getUpTime, gridW);
-      sleepStartX = (bedX   + r.sleepOnsetMinutes / (24 * 60) * gridW).clamp(0.0, gridW);
-      sleepEndX   = (getUpX - r.wakeToRiseMinutes / (24 * 60) * gridW).clamp(0.0, gridW);
+      bedStart = _axisMinutes(r.bedTime);
+      bedEnd   = bedStart + r.timeInBedMinutes;
     }
+    final sleepStart = r == null ? 0 : bedStart + r.sleepOnsetMinutes;
+    final sleepEnd   = r == null ? 0 : bedEnd - r.wakeToRiseMinutes;
 
     return pw.Container(
       height: _dataH,
@@ -363,8 +371,8 @@ class SleepLogPdfGenerator {
                 ? _paintGrid(canvas, size)
                 : _paintBand(
                     canvas, size,
-                    bedX: bedX, getUpX: getUpX,
-                    sleepStartX: sleepStartX, sleepEndX: sleepEndX,
+                    bedStart: bedStart, bedEnd: bedEnd,
+                    sleepStart: sleepStart, sleepEnd: sleepEnd,
                   ),
           ),
         ),
@@ -386,8 +394,9 @@ class SleepLogPdfGenerator {
     final String wasoText;
     if (r == null) {
       wasoText = '';
-    } else if (r.noa > 0 && r.wasoField.isNotEmpty) {
-      wasoText = '中途覚醒: ${r.noa}回（1回平均 ${r.wasoField}分）';
+    } else if (r.noa > 0 && r.wasoAverageMinutes > 0) {
+      // '0' (never picked) and '' both map to 0 min and are not shown.
+      wasoText = '中途覚醒: ${r.noa}回（1回平均 ${_catLabel(r.wasoField)}）';
     } else {
       wasoText = '中途覚醒: ${r.noa}回';
     }
@@ -422,28 +431,29 @@ class SleepLogPdfGenerator {
 
   // ─── Custom paint: sleep band ───────────────────────────────────────────────
 
+  /// Draws one night. All arguments are minutes on the 15:00-based axis and
+  /// may run past 24h (e.g. bed 06:00 → get up 15:30); anything past the
+  /// right edge wraps to the left edge, so the band never disappears.
   static void _paintBand(
     PdfGraphics g,
     PdfPoint size, {
-    required double bedX,
-    required double getUpX,
-    required double sleepStartX,
-    required double sleepEndX,
+    required int bedStart,
+    required int bedEnd,
+    required int sleepStart,
+    required int sleepEnd,
   }) {
     final w = size.x;
     final h = size.y;
 
     // 1. Bed area (light blue fill)
-    if (getUpX > bedX) {
-      g.setFillColor(_colBedFill);
-      g.drawRect(bedX, 1, getUpX - bedX, h - 2);
+    g.setFillColor(_colBedFill);
+    for (final (x0, x1) in _axisSegments(bedStart, bedEnd, w)) {
+      g.drawRect(x0, 1, x1 - x0, h - 2);
       g.fillPath();
     }
 
     // 2. Sleep band: dark fill + diagonal hatching
-    final sx = sleepStartX.clamp(0.0, w);
-    final ex = sleepEndX.clamp(0.0, w);
-    if (ex > sx) {
+    for (final (sx, ex) in _axisSegments(sleepStart, sleepEnd, w)) {
       final sw = ex - sx;
       g.setFillColor(_colSleepFill);
       g.drawRect(sx, 1, sw, h - 2);
@@ -471,14 +481,28 @@ class SleepLogPdfGenerator {
 
     // 4. Bed-time / get-up-time markers
     g.setFillColor(_colMarker);
-    if (bedX >= 0 && bedX <= w) {
-      g.drawEllipse(bedX, h / 2, 2.5, 2.5);
+    for (final m in [bedStart, bedEnd]) {
+      g.drawEllipse(_axisX(m % _dayMinutes, w), h / 2, 2.5, 2.5);
       g.fillPath();
     }
-    if (getUpX >= 0 && getUpX <= w) {
-      g.drawEllipse(getUpX, h / 2, 2.5, 2.5);
-      g.fillPath();
+  }
+
+  static const _dayMinutes = 24 * 60;
+
+  static double _axisX(int minutes, double w) => minutes / _dayMinutes * w;
+
+  /// Splits [start, end) (axis minutes, start in [0, 1440)) into at most two
+  /// x-ranges inside the grid, wrapping whatever runs past the right edge.
+  static List<(double, double)> _axisSegments(int start, int end, double w) {
+    if (end <= start) return const [];
+    final clampedEnd = end.clamp(start, start + _dayMinutes);
+    if (clampedEnd <= _dayMinutes) {
+      return [(_axisX(start, w), _axisX(clampedEnd, w))];
     }
+    return [
+      (_axisX(start, w), w),
+      (0.0, _axisX(clampedEnd - _dayMinutes, w)),
+    ];
   }
 
   static void _paintGrid(PdfGraphics g, PdfPoint size) {
@@ -494,11 +518,8 @@ class SleepLogPdfGenerator {
 
   // ─── Helpers ────────────────────────────────────────────────────────────────
 
-  // Convert a DateTime to x-position on the 15:00-based 24h axis.
-  static double _timeToX(DateTime t, double gridW) {
-    final mins = ((t.hour - 15 + 24) % 24) * 60 + t.minute;
-    return mins / (24 * 60) * gridW;
-  }
+  // Minutes since 15:00 on the 24h axis (0–1439).
+  static int _axisMinutes(DateTime t) => ((t.hour - 15 + 24) % 24) * 60 + t.minute;
 
   // Liang-Barsky line clipping to axis-aligned rectangle.
   static List<double>? _clipLine(
