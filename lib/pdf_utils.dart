@@ -450,10 +450,17 @@ class SleepLogPdfGenerator {
 
   // ─── Times row: "23:00(16-30)" under ↓, "7:00(0-15)" under ↑ ─────────────────
 
-  static const _timeLabelW = 60.0;
+  static const _timeFontSize = 6.5;
+  static const _labelGap = 3.0;
+
+  /// Rough text width for the bundled Noto Sans JP: Latin digits and
+  /// punctuation are about half an em, kana/kanji a full em. Only used to keep
+  /// labels apart, so it errs on the wide side.
+  static double _textW(String t) =>
+      t.runes.fold(0.0, (w, c) => w + (c < 0x80 ? 0.58 : 1.0)) * _timeFontSize + 2;
 
   static pw.Widget _buildTimes(SleepDayRecord r, pw.Font font, double gridW) {
-    final style = pw.TextStyle(font: font, fontSize: 6.5, color: _colInk);
+    final style = pw.TextStyle(font: font, fontSize: _timeFontSize, color: _colInk);
     final bedX = _axisX(_axisMinutes(r.bedTime), gridW);
     final upX  = _axisX(_axisMinutes(r.getUpTime), gridW);
 
@@ -461,41 +468,63 @@ class SleepLogPdfGenerator {
     var upText    = '${DateFormat('H:mm').format(r.getUpTime)}${_paren(r.wakeToRiseField)}';
     final waso    = _wasoText(r);
 
-    // The bed label sits left of ↓ and the get-up label right of ↑, so the two
-    // never collide. The awakening note goes between them when there is room;
-    // otherwise (short or wrapped nights) it follows the get-up label.
-    final wraps = upX <= bedX;
-    final roomBetween = wraps ? 0.0 : upX - bedX;
-    const middleW = 96.0;
+    // A box [left, left + width) kept inside the grid.
+    (double, double) box(double left, double w) => (left.clamp(0.0, gridW - w), w);
+    (double, double) centred(double x, String t) => box(x - _textW(t) / 2, _textW(t));
+    bool apart((double, double) a, (double, double) b) =>
+        a.$1 + a.$2 + _labelGap <= b.$1 || b.$1 + b.$2 + _labelGap <= a.$1;
+
+    // Like the sheet, each time sits centred under its arrow. When the two
+    // would touch (nights of a few hours), the bed time moves left of ↓ and
+    // the get-up time right of ↑ instead.
+    var bedBox = centred(bedX, bedText);
+    var upBox  = centred(upX, upText);
+    if (!apart(bedBox, upBox)) {
+      bedBox = box(bedX - _textW(bedText), _textW(bedText));
+      upBox  = box(upX, _textW(upText));
+    }
+
+    // The awakening note takes the first free spot: midway between the
+    // arrows, after the get-up time, or before the bed time. The times
+    // themselves never move for it.
     String? middle;
+    (double, double)? middleBox;
     if (waso != null) {
-      if (roomBetween >= middleW + 4) {
-        middle = waso;
-      } else {
+      final w = _textW(waso);
+      final candidates = [
+        if (upX > bedX) ((bedX + upX) / 2 - w / 2, w),
+        (upBox.$1 + upBox.$2 + _labelGap * 2, w),
+        (bedBox.$1 - _labelGap * 2 - w, w),
+      ];
+      for (final c in candidates) {
+        final fits = c.$1 >= 0 && c.$1 + c.$2 <= gridW;
+        if (fits && apart(c, bedBox) && apart(c, upBox)) {
+          middle = waso;
+          middleBox = c;
+          break;
+        }
+      }
+      if (middle == null) {
         upText = '$upText  $waso';
+        upBox = box(upBox.$1, _textW(upText));
       }
     }
 
-    double clampLeft(double left, double w) => left.clamp(0.0, gridW - w);
-    final upW = middle == null && waso != null ? 130.0 : _timeLabelW;
-
-    pw.Widget label(String text, double left, double w, pw.Alignment a) =>
-        pw.Positioned(
-          left: clampLeft(left, w),
+    pw.Widget label(String text, (double, double) bx) => pw.Positioned(
+          left: bx.$1,
           top: 0,
           bottom: 0,
           child: pw.Container(
-            width: w,
-            alignment: a,
+            width: bx.$2,
+            alignment: pw.Alignment.center,
             child: pw.Text(text, style: style, maxLines: 1, softWrap: false),
           ),
         );
 
     return pw.Stack(children: [
-      label(bedText, bedX - _timeLabelW - 1, _timeLabelW, pw.Alignment.centerRight),
-      if (middle != null)
-        label(middle, (bedX + upX - middleW) / 2, middleW, pw.Alignment.center),
-      label(upText, upX + 1, upW, pw.Alignment.centerLeft),
+      label(bedText, bedBox),
+      if (middle != null) label(middle, middleBox!),
+      label(upText, upBox),
     ]);
   }
 
@@ -531,7 +560,7 @@ class SleepLogPdfGenerator {
     final sleepEnd   = bedEnd - r.wakeToRiseMinutes;
 
     // Sleep: outlined box with diagonal hatching, as drawn on the sheet.
-    const top = 4.0, bottom = 3.0;
+    const top = 3.5, bottom = 3.5;
     final bandH = h - top - bottom;
     for (final (sx, ex) in _axisSegments(sleepStart, sleepEnd, w)) {
       final sw = ex - sx;
@@ -565,8 +594,8 @@ class SleepLogPdfGenerator {
 
   static void _paintArrow(PdfGraphics g, double x, double h, {required bool down}) {
     const head = 2.2;
-    final tip  = down ? 2.0 : h - 2.0;
-    final tail = down ? h - 1.0 : 1.0;
+    final tip  = down ? 2.5 : h - 2.5;
+    final tail = down ? h - 2.5 : 2.5;
     g.setStrokeColor(_colArrow);
     g.setLineWidth(0.9);
     g.moveTo(x, tail);
