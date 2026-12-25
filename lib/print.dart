@@ -112,11 +112,17 @@ class _PrintState extends State<Print> {
     }
   }
 
-  Future<void> savePDF(String failMsg, String tooLongMsg, {required Rect shareOrigin}) async {
-    if (SleepLogPdfGenerator.daysInRange(startDate, endDate).length >
-        SleepLogPdfGenerator.maxDays) {
+  Future<void> savePDF(String failMsg, String tooLongMsg, String invalidRangeMsg,
+      {required Rect shareOrigin}) async {
+    final dayCount = SleepLogPdfGenerator.daysInRange(startDate, endDate).length;
+    final rangeError = dayCount == 0
+        ? invalidRangeMsg
+        : dayCount > SleepLogPdfGenerator.maxDays
+            ? tooLongMsg
+            : null;
+    if (rangeError != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tooLongMsg), backgroundColor: Colors.red),
+        SnackBar(content: Text(rangeError), backgroundColor: Colors.red),
       );
       return;
     }
@@ -280,6 +286,7 @@ class _PrintState extends State<Print> {
             //         : () => savePDF(
             //               localizations.pdfGenerationFailed,
             //               localizations.pdfRangeTooLong(SleepLogPdfGenerator.maxDays),
+            //               localizations.printInvalidRange,
             //               shareOrigin: _buttonRect(_pdfButtonKey),
             //             ),
             //     child: Text(

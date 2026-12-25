@@ -35,6 +35,7 @@
   "csvGenerationFailed": "CSVの生成に失敗しました。しばらく時間をおいて再度お試しください",
   "pdfGenerationFailed": "PDFの生成に失敗しました。しばらく時間をおいて再度お試しください",
   "pdfRangeTooLong": "PDFに出力できる期間は最大{days}日です。期間を短くしてください",
+  "printInvalidRange": "開始日が終了日より後になっています。期間を選び直してください",
   "@pdfRangeTooLong": {
     "placeholders": {
       "days": {"type": "int"}
@@ -57,7 +58,7 @@
   "aboutMePage4Title": "時刻を記録しよう",
   "aboutMePage4Body": "布団に入った時間（就床時刻）と、布団から出た時間（起床時刻）を入力します。",
   "aboutMePage5Title": "夜中の目覚めを記録しよう",
-  "aboutMePage5Body": "夜中に目が覚めた回数と、1回あたりの平均の目覚めていた時間を記録します。",
+  "aboutMePage5Body": "夜中に目が覚めた回数と、目覚めていた時間（1回あたりの平均）を記録します。",
   "aboutMePage6Title": "入眠・起床の時間を記録しよう",
   "aboutMePage6Body": "布団に入ってから眠りにつくまでの時間と、朝目が覚めてから布団を出るまでの時間を記録します。",
   "aboutMePage7Title": "カレンダーで振り返ろう",
