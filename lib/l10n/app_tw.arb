@@ -35,7 +35,6 @@
   "csvGenerationFailed": "CSV 生成失敗，請稍後再試",
   "pdfGenerationFailed": "PDF 生成失敗，請稍後再試",
   "pdfRangeTooLong": "PDF 最多可輸出 {days} 天，請選擇較短的期間",
-  "printInvalidRange": "開始日期晚於結束日期，請重新選擇期間",
   "printExportPdf": "匯出 PDF 睡眠記錄表",
   "help": "求助",
   "helpHowToUse": "如何使用",

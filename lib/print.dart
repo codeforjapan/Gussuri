@@ -112,17 +112,13 @@ class _PrintState extends State<Print> {
     }
   }
 
-  Future<void> savePDF(String failMsg, String tooLongMsg, String invalidRangeMsg,
-      {required Rect shareOrigin}) async {
-    final dayCount = SleepLogPdfGenerator.daysInRange(startDate, endDate).length;
-    final rangeError = dayCount == 0
-        ? invalidRangeMsg
-        : dayCount > SleepLogPdfGenerator.maxDays
-            ? tooLongMsg
-            : null;
-    if (rangeError != null) {
+  Future<void> savePDF(String failMsg, String tooLongMsg, {required Rect shareOrigin}) async {
+    // The pickers keep start <= end; generateAndSave still rejects an empty
+    // range, which surfaces as failMsg.
+    if (SleepLogPdfGenerator.daysInRange(startDate, endDate).length >
+        SleepLogPdfGenerator.maxDays) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(rangeError), backgroundColor: Colors.red),
+        SnackBar(content: Text(tooLongMsg), backgroundColor: Colors.red),
       );
       return;
     }
@@ -228,8 +224,7 @@ class _PrintState extends State<Print> {
                   onPressed: (selectedDate) {
                     setState(() {
                       startDate = selectedDate;
-                      // Keep start <= end: pull the other end along rather
-                      // than greying out dates in the picker.
+                      // Keep start <= end by moving the other bound along.
                       if (startDate.isAfter(endDate)) endDate = startDate;
                     });
                   },
@@ -244,6 +239,7 @@ class _PrintState extends State<Print> {
               onPressed: (selectedDate) {
                 setState(() {
                   endDate = selectedDate;
+                  // Keep start <= end by moving the other bound along.
                   if (endDate.isBefore(startDate)) startDate = endDate;
                 });
               },
@@ -290,7 +286,6 @@ class _PrintState extends State<Print> {
             //         : () => savePDF(
             //               localizations.pdfGenerationFailed,
             //               localizations.pdfRangeTooLong(SleepLogPdfGenerator.maxDays),
-            //               localizations.printInvalidRange,
             //               shareOrigin: _buttonRect(_pdfButtonKey),
             //             ),
             //     child: Text(

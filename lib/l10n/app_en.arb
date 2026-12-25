@@ -35,7 +35,6 @@
   "csvGenerationFailed": "Failed to generate CSV. Please try again later",
   "pdfGenerationFailed": "Failed to generate PDF. Please try again later",
   "pdfRangeTooLong": "PDF export is limited to {days} days. Please choose a shorter period",
-  "printInvalidRange": "The start date is after the end date. Please choose the period again",
   "printExportPdf": "Export PDF Sleep Log",
   "help": "Help",
   "helpHowToUse": "How to use this app",

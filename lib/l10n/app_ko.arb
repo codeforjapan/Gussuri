@@ -35,7 +35,6 @@
   "csvGenerationFailed": "CSV 생성에 실패했습니다. 잠시 후에 다시 시도해 주세요",
   "pdfGenerationFailed": "PDF 생성에 실패했습니다. 잠시 후에 다시 시도해 주세요",
   "pdfRangeTooLong": "PDF로 출력할 수 있는 기간은 최대 {days}일입니다. 기간을 줄여 주세요",
-  "printInvalidRange": "시작일이 종료일보다 늦습니다. 기간을 다시 선택해 주세요",
   "printExportPdf": "PDF 수면 기록 내보내기",
   "help": "지원",
   "helpHowToUse": "앱 사용법",

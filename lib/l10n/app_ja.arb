@@ -40,7 +40,6 @@
       "days": {"type": "int"}
     }
   },
-  "printInvalidRange": "開始日が終了日より後になっています。期間を選び直してください",
   "printExportPdf": "PDF睡眠記録シートを書き出し",
   "help": "ヘルプ",
   "helpHowToUse": "このアプリの使い方",
