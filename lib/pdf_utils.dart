@@ -299,11 +299,23 @@ class SleepLogPdfGenerator {
   }
 
   static pw.Widget _buildLegend(pw.Font font) {
-    return pw.Text(
+    final small = pw.TextStyle(font: font, fontSize: 5.5, color: PdfColors.grey700);
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+      children: [
+        pw.Text(
       '↓は布団に入った時刻、↑は布団から出た時刻です。時刻のあとの数字は、寝つくまで／目が覚めてから布団を出るまでにかかった時間（分）です。'
       '斜線は睡眠時間の目安で、アプリで選んだ時間の幅の中央の値から描いています。'
       '中途覚醒は時刻を記録していないため、回数と1回あたりの時間を下の段に記し、睡眠時間からは差し引いています。',
-      style: pw.TextStyle(font: font, fontSize: 5.5, color: PdfColors.grey700),
+      style: small,
+        ),
+        pw.SizedBox(height: 3),
+        pw.Text(
+          '様式: 睡眠記録シート（国立研究開発法人国立精神・神経医療研究センター 認知行動療法センター）',
+          style: small,
+          textAlign: pw.TextAlign.center,
+        ),
+      ],
     );
   }
 
