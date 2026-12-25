@@ -77,7 +77,8 @@ class _EditState extends State<Edit> {
     super.initState();
     _sleepyData = widget.sleepyData;
     _paths = widget.path.split('/');
-    _formattedDate = '${_paths[1]}年${_paths[2]}月${_paths[3]}日';
+    _formattedDate = DateFormat('yyyy/M/d').format(
+        DateTime(int.parse(_paths[1]), int.parse(_paths[2]), int.parse(_paths[3])));
   }
 
   void _onSubmit() {
@@ -157,7 +158,9 @@ class _EditState extends State<Edit> {
     if (dur.isNegative) dur += const Duration(days: 1);
     final hours = dur.inHours;
     final mins = dur.inMinutes % 60;
-    final durStr = mins > 0 ? '$hours時間$mins分' : '$hours時間';
+    final durStr = mins > 0
+        ? l.summaryHoursMinutes(hours, mins)
+        : l.summaryHours(hours);
 
     return Column(
       children: [
@@ -183,13 +186,13 @@ class _EditState extends State<Edit> {
                 const SizedBox(height: 20),
                 _summaryRow('🌙', l.inputTimeInBed, DateFormat('HH:mm').format(bed)),
                 _summaryRow('☀️', l.inputGetUpTime, DateFormat('HH:mm').format(getUp)),
-                _summaryRow('💤', '睡眠時間', durStr),
+                _summaryRow('💤', l.summarySleepTime, durStr),
                 const SizedBox(height: 8),
                 if ((_sleepyData['SOL'] ?? '') != '')
                   _summaryRow('⏱', l.inputWakeingUp,
                       (_sleepyData['SOL'] as String).replaceAll('\n', ' ')),
                 if (_sleepyData['NOA'] != null)
-                  _summaryRow('👁', l.inputAwakeingAfter, '${_sleepyData['NOA']}回'),
+                  _summaryRow('👁', l.inputAwakeingAfter, l.summaryTimes(_sleepyData['NOA'] as int)),
                 if ((_sleepyData['WASO'] ?? '') != '')
                   _summaryRow('🕐', l.inputWasoLabel,
                       (_sleepyData['WASO'] as String).replaceAll('\n', ' ')),

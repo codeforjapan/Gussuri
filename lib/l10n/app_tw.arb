@@ -64,5 +64,9 @@
   "calendarSelectDate": "請選擇日期",
   "calendarNoRecord": "此日無記錄",
   "edit": "編輯",
-  "inputWasoLabel": "中途覺醒平均時間（每次）"
+  "inputWasoLabel": "中途覺醒平均時間（每次）",
+  "summarySleepTime": "睡眠時間",
+  "summaryHoursMinutes": "{hours}小時{minutes}分",
+  "summaryHours": "{hours}小時",
+  "summaryTimes": "{count}次"
 }
