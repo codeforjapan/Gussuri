@@ -35,12 +35,12 @@
   "csvGenerationFailed": "CSVの生成に失敗しました。しばらく時間をおいて再度お試しください",
   "pdfGenerationFailed": "PDFの生成に失敗しました。しばらく時間をおいて再度お試しください",
   "pdfRangeTooLong": "PDFに出力できる期間は最大{days}日です。期間を短くしてください",
-  "printInvalidRange": "開始日が終了日より後になっています。期間を選び直してください",
   "@pdfRangeTooLong": {
     "placeholders": {
       "days": {"type": "int"}
     }
   },
+  "printInvalidRange": "開始日が終了日より後になっています。期間を選び直してください",
   "printExportPdf": "PDF睡眠記録シートを書き出し",
   "help": "ヘルプ",
   "helpHowToUse": "このアプリの使い方",
