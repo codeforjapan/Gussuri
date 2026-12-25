@@ -161,8 +161,6 @@ class _PrintState extends State<Print> {
   Widget datePickerButton({
     required DateTime selectedDate,
     required void Function(DateTime) onPressed,
-    DateTime? firstDate,
-    DateTime? lastDate,
   }) {
     return ElevatedButton(
       style: ElevatedButton.styleFrom(
@@ -181,8 +179,8 @@ class _PrintState extends State<Print> {
         final picked = await showDatePicker(
           context: context,
           initialDate: selectedDate,
-          firstDate: firstDate ?? DateTime(2010),
-          lastDate: lastDate ?? DateTime.now(),
+          firstDate: DateTime(2010),
+          lastDate: DateTime.now(),
         );
         if (picked != null) {
           onPressed(picked); // コールバック関数で選択された日付を親ウィジェットに通知
@@ -227,11 +225,12 @@ class _PrintState extends State<Print> {
                 padding: EdgeInsets.only(top: 20.h),
                 child: datePickerButton(
                   selectedDate: startDate,
-                  // Keep start <= end so neither export gets a reversed range.
-                  lastDate: endDate,
                   onPressed: (selectedDate) {
                     setState(() {
                       startDate = selectedDate;
+                      // Keep start <= end: pull the other end along rather
+                      // than greying out dates in the picker.
+                      if (startDate.isAfter(endDate)) endDate = startDate;
                     });
                   },
                 )),
@@ -242,10 +241,10 @@ class _PrintState extends State<Print> {
             ),
             datePickerButton(
               selectedDate: endDate,
-              firstDate: startDate,
               onPressed: (selectedDate) {
                 setState(() {
                   endDate = selectedDate;
+                  if (endDate.isBefore(startDate)) startDate = endDate;
                 });
               },
             ),
