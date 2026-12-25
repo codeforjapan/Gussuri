@@ -305,8 +305,8 @@ class SleepLogPdfGenerator {
       children: [
         pw.Text(
       '↓は布団に入った時刻、↑は布団から出た時刻です。時刻のあとの数字は、寝つくまで／目が覚めてから布団を出るまでにかかった時間（分）です。'
-      '斜線は睡眠時間の目安で、アプリで選んだ時間の幅の中央の値から描いています。'
-      '中途覚醒は時刻を記録していないため、回数と1回あたりの時間を下の段に記し、睡眠時間からは差し引いています。',
+      '斜線は寝ついてから目が覚めるまでの目安で、アプリで選んだ時間の幅の中央の値から描いています（夜中に目が覚めていた時間も含みます）。'
+      '中途覚醒は時刻を記録していないため、回数と1回あたりの時間を下の段に記しています。右の睡眠時間は、中途覚醒の合計（回数×1回あたり）も差し引いた値です。',
       style: small,
         ),
         pw.SizedBox(height: 3),
@@ -462,7 +462,7 @@ class SleepLogPdfGenerator {
   static pw.Widget _buildTimes(SleepDayRecord r, pw.Font font, double gridW) {
     final style = pw.TextStyle(font: font, fontSize: _timeFontSize, color: _colInk);
     final bedX = _axisX(_axisMinutes(r.bedTime), gridW);
-    final upX  = _axisX(_axisMinutes(r.getUpTime), gridW);
+    final upX  = _axisX(_getUpAxis(r), gridW);
 
     final bedText = '${DateFormat('H:mm').format(r.bedTime)}${_paren(r.sleepOnsetField)}';
     var upText    = '${DateFormat('H:mm').format(r.getUpTime)}${_paren(r.wakeToRiseField)}';
@@ -483,6 +483,16 @@ class SleepLogPdfGenerator {
       bedBox = box(bedX - _textW(bedText), _textW(bedText));
       upBox  = box(upX, _textW(upText));
     }
+    // Near the grid edges the clamping can still push them together; then
+    // lay them side by side, keeping the pair inside the grid.
+    void separate() {
+      if (apart(bedBox, upBox)) return;
+      final total = bedBox.$2 + _labelGap + upBox.$2;
+      final left = (bedX - bedBox.$2).clamp(0.0, gridW - total);
+      bedBox = (left, bedBox.$2);
+      upBox  = (left + bedBox.$2 + _labelGap, upBox.$2);
+    }
+    separate();
 
     // The awakening note takes the first free spot: midway between the
     // arrows, after the get-up time, or before the bed time. The times
@@ -507,6 +517,7 @@ class SleepLogPdfGenerator {
       if (middle == null) {
         upText = '$upText  $waso';
         upBox = box(upBox.$1, _textW(upText));
+        separate();
       }
     }
 
@@ -589,7 +600,7 @@ class SleepLogPdfGenerator {
 
     // ↓ at bed time, ↑ at get-up time.
     _paintArrow(g, _axisX(bedStart % _dayMinutes, w), h, down: true);
-    _paintArrow(g, _axisX(bedEnd % _dayMinutes, w), h, down: false);
+    _paintArrow(g, _axisX(_getUpAxis(r), w), h, down: false);
   }
 
   static void _paintArrow(PdfGraphics g, double x, double h, {required bool down}) {
@@ -611,6 +622,13 @@ class SleepLogPdfGenerator {
   }
 
   static const _dayMinutes = 24 * 60;
+
+  /// Get-up position on the axis (0–1440). A get-up landing exactly on 15:00
+  /// stays at the right edge where its band ends (1440), not at the left edge.
+  static int _getUpAxis(SleepDayRecord r) {
+    final end = (_axisMinutes(r.bedTime) + r.timeInBedMinutes) % _dayMinutes;
+    return end == 0 && r.timeInBedMinutes > 0 ? _dayMinutes : end;
+  }
 
   static double _axisX(int minutes, double w) => minutes / _dayMinutes * w;
 
