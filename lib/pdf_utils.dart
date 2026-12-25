@@ -73,6 +73,11 @@ String _catLabel(String v) => v == '61-' ? '61分以上' : '$v分';
 class SleepLogPdfGenerator {
   static const _rowsPerPage = 14;
 
+  /// Longest range one export may cover (about 3 months, 7 pages). Every day
+  /// gets a row, so an unbounded range (the picker goes back to 2010) would
+  /// produce hundreds of pages nobody reads.
+  static const maxDays = 92;
+
   // Layout: A4 portrait with 20pt margins (availableWidth ≈ 555pt). The
   // margins must live in the page format itself — PdfPageFormat.a4 carries
   // 2cm defaults, and pw.Page(margin: …) does not change
@@ -99,6 +104,9 @@ class SleepLogPdfGenerator {
     required DateTime startDate,
     required DateTime endDate,
   }) async {
+    if (daysInRange(startDate, endDate).length > maxDays) {
+      throw ArgumentError('PDF export range exceeds $maxDays days');
+    }
     final records = await _fetchRecords(startDate, endDate);
     final font    = await _loadFont();
     final bytes   = await buildPdf(

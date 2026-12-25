@@ -112,7 +112,14 @@ class _PrintState extends State<Print> {
     }
   }
 
-  Future<void> savePDF(String failMsg, {required Rect shareOrigin}) async {
+  Future<void> savePDF(String failMsg, String tooLongMsg, {required Rect shareOrigin}) async {
+    if (SleepLogPdfGenerator.daysInRange(startDate, endDate).length >
+        SleepLogPdfGenerator.maxDays) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tooLongMsg), backgroundColor: Colors.red),
+      );
+      return;
+    }
     setState(() => isGeneratingPdf = true);
     try {
       final file = await SleepLogPdfGenerator.generateAndSave(
@@ -272,6 +279,7 @@ class _PrintState extends State<Print> {
             //         ? null
             //         : () => savePDF(
             //               localizations.pdfGenerationFailed,
+            //               localizations.pdfRangeTooLong(SleepLogPdfGenerator.maxDays),
             //               shareOrigin: _buttonRect(_pdfButtonKey),
             //             ),
             //     child: Text(
