@@ -383,7 +383,9 @@ class _DetailPanel extends StatelessWidget {
         if (dur.isNegative) dur += const Duration(days: 1);
         final h = dur.inHours;
         final m = dur.inMinutes % 60;
-        sleepDuration = m > 0 ? '$h時間$m分' : '$h時間';
+        sleepDuration = m > 0
+            ? localizations.summaryHoursMinutes(h, m)
+            : localizations.summaryHours(h);
       }
     } catch (_) {}
 
@@ -419,7 +421,7 @@ class _DetailPanel extends StatelessWidget {
           const SizedBox(height: 16),
           _SummaryRow(label: localizations.inputTimeInBed, value: _formatTime(data['bed_time'])),
           _SummaryRow(label: localizations.inputGetUpTime, value: _formatTime(data['get_up_time'])),
-          _SummaryRow(label: '睡眠時間', value: sleepDuration),
+          _SummaryRow(label: localizations.summarySleepTime, value: sleepDuration),
           const Divider(height: 20),
           _SummaryRow(
               label: localizations.inputWakeingUp,
@@ -429,7 +431,9 @@ class _DetailPanel extends StatelessWidget {
               value: '${data['TASAFA'] ?? '--'}'),
           _SummaryRow(
               label: localizations.inputAwakeingAfter,
-              value: '${data['NOA'] ?? '--'}'),
+              value: data['NOA'] is num
+                  ? localizations.summaryTimes((data['NOA'] as num).toInt())
+                  : '--'),
           _SummaryRow(
               label: localizations.inputWasoLabel,
               value: '${data['WASO'] ?? '--'}'),

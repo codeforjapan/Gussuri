@@ -64,5 +64,9 @@
   "calendarSelectDate": "날짜를 선택하세요",
   "calendarNoRecord": "이 날의 기록이 없습니다",
   "edit": "편집",
-  "inputWasoLabel": "중간 각성 평균 시간 (1회당)"
+  "inputWasoLabel": "중간 각성 평균 시간 (1회당)",
+  "summarySleepTime": "수면 시간",
+  "summaryHoursMinutes": "{hours}시간 {minutes}분",
+  "summaryHours": "{hours}시간",
+  "summaryTimes": "{count}회"
 }

@@ -69,5 +69,12 @@
   "calendarSelectDate": "日付を選んでください",
   "calendarNoRecord": "この日は未記録です",
   "edit": "編集",
-  "inputWasoLabel": "中途覚醒の平均時間（1回あたり）"
+  "inputWasoLabel": "中途覚醒の平均時間（1回あたり）",
+  "summarySleepTime": "睡眠時間",
+  "summaryHoursMinutes": "{hours}時間{minutes}分",
+  "@summaryHoursMinutes": {"placeholders": {"hours": {"type": "int"}, "minutes": {"type": "int"}}},
+  "summaryHours": "{hours}時間",
+  "@summaryHours": {"placeholders": {"hours": {"type": "int"}}},
+  "summaryTimes": "{count}回",
+  "@summaryTimes": {"placeholders": {"count": {"type": "int"}}}
 }

@@ -64,5 +64,9 @@
   "calendarSelectDate": "Select a date",
   "calendarNoRecord": "No record for this day",
   "edit": "Edit",
-  "inputWasoLabel": "Average wake time (per awakening)"
+  "inputWasoLabel": "Average wake time (per awakening)",
+  "summarySleepTime": "Sleep time",
+  "summaryHoursMinutes": "{hours}h {minutes}m",
+  "summaryHours": "{hours}h",
+  "summaryTimes": "{count, plural, =1{once} other{{count} times}}"
 }

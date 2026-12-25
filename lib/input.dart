@@ -27,7 +27,7 @@ class Input extends StatefulWidget {
 
 class _InputState extends State<Input> {
   List<String> _targetDays = [];
-  String formattedDate = DateFormat('yyyy年M月d日').format(DateTime.now());
+  late String formattedDate;
   Map<String, dynamic> _sleepyData = {
     "bed_time": DateTime.now(),
     "TASAFA": "",
@@ -177,7 +177,9 @@ class _InputState extends State<Input> {
     if (dur.isNegative) dur += const Duration(days: 1);
     final hours = dur.inHours;
     final mins = dur.inMinutes % 60;
-    final durStr = mins > 0 ? '$hours時間$mins分' : '$hours時間';
+    final durStr = mins > 0
+        ? l.summaryHoursMinutes(hours, mins)
+        : l.summaryHours(hours);
 
     return Column(
       children: [
@@ -204,13 +206,13 @@ class _InputState extends State<Input> {
                 const SizedBox(height: 20),
                 _summaryRow('🌙', l.inputTimeInBed, DateFormat('HH:mm').format(bed)),
                 _summaryRow('☀️', l.inputGetUpTime, DateFormat('HH:mm').format(getUp)),
-                _summaryRow('💤', '睡眠時間', durStr),
+                _summaryRow('💤', l.summarySleepTime, durStr),
                 const SizedBox(height: 8),
                 if ((_sleepyData['SOL'] ?? '') != '')
                   _summaryRow('⏱', l.inputWakeingUp,
                       (_sleepyData['SOL'] as String).replaceAll('\n', ' ')),
                 if (_sleepyData['NOA'] != null)
-                  _summaryRow('👁', l.inputAwakeingAfter, '${_sleepyData['NOA']}回'),
+                  _summaryRow('👁', l.inputAwakeingAfter, l.summaryTimes((_sleepyData['NOA'] as num).toInt())),
                 if ((_sleepyData['WASO'] ?? '') != '')
                   _summaryRow('🕐', l.inputWasoLabel,
                       (_sleepyData['WASO'] as String).replaceAll('\n', ' ')),
