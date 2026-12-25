@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/services.dart';
 import 'package:gussuri/helper/DeviceData.dart';
 import 'package:intl/intl.dart';
@@ -36,10 +37,23 @@ class SleepDayRecord {
 
   int get sleepOnsetMinutes  => _catToMin(sleepOnsetField);
   int get wakeToRiseMinutes  => _catToMin(wakeToRiseField);
-  int get wasoMinutes        => _catToMin(wasoField);
-  int get timeInBedMinutes   => getUpTime.difference(bedTime).inMinutes;
-  int get sleepTimeMinutes   =>
-      (timeInBedMinutes - sleepOnsetMinutes - wakeToRiseMinutes - wasoMinutes)
+
+  /// WASO is entered as the *average* length of one awakening
+  /// (the input asks "複数回の場合は平均を教えてください"), so the total
+  /// time awake during the night is NOA × average.
+  int get wasoAverageMinutes => _catToMin(wasoField);
+  int get wasoTotalMinutes   => noa > 0 ? noa * wasoAverageMinutes : 0;
+
+  /// The input screen stores bed/get-up times on the same calendar date, so a
+  /// get-up time earlier than the bed time means the next morning (same rule
+  /// as input.dart / edit.dart / calendar.dart).
+  int get timeInBedMinutes {
+    final minutes = getUpTime.difference(bedTime).inMinutes;
+    return minutes < 0 ? minutes + 24 * 60 : minutes;
+  }
+
+  int get sleepTimeMinutes =>
+      (timeInBedMinutes - sleepOnsetMinutes - wakeToRiseMinutes - wasoTotalMinutes)
           .clamp(0, 24 * 60);
 }
 
@@ -79,12 +93,37 @@ class SleepLogPdfGenerator {
   }) async {
     final records = await _fetchRecords(startDate, endDate);
     final font    = await _loadFont();
-    final pdf     = pw.Document();
+    final bytes   = await buildPdf(
+      records: records,
+      startDate: startDate,
+      endDate: endDate,
+      font: font,
+    );
 
-    // Split into pages of _rowsPerPage
-    final pages = <List<SleepDayRecord>>[];
-    for (var i = 0; i < records.length; i += _rowsPerPage) {
-      pages.add(records.sublist(i, (i + _rowsPerPage).clamp(0, records.length)));
+    final dir      = await getTemporaryDirectory();
+    final fileName =
+        'sleep_log_${DateFormat('yyyyMMdd').format(startDate)}-${DateFormat('yyyyMMdd').format(endDate)}.pdf';
+    final file = File('${dir.path}/$fileName');
+    await file.writeAsBytes(bytes);
+    return file;
+  }
+
+  /// Renders the sheet. One row per calendar day from [startDate] to
+  /// [endDate] (inclusive); days without a record are left blank, as on the
+  /// paper sheet, so gaps in the log stay visible.
+  static Future<Uint8List> buildPdf({
+    required List<SleepDayRecord> records,
+    required DateTime startDate,
+    required DateTime endDate,
+    required pw.Font font,
+  }) async {
+    final days = daysInRange(startDate, endDate);
+    final byDay = {for (final r in records) _dayKey(r.date): r};
+    final pdf = pw.Document();
+
+    final pages = <List<DateTime>>[];
+    for (var i = 0; i < days.length; i += _rowsPerPage) {
+      pages.add(days.sublist(i, (i + _rowsPerPage).clamp(0, days.length)));
     }
     if (pages.isEmpty) pages.add([]);
 
@@ -93,21 +132,32 @@ class SleepLogPdfGenerator {
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(20),
         build: (ctx) => _buildPage(
-          ctx, pages[i], font,
+          ctx, pages[i], byDay, font,
           isFirst: i == 0,
           startDate: startDate,
           endDate: endDate,
         ),
       ));
     }
-
-    final dir      = await getTemporaryDirectory();
-    final fileName =
-        'sleep_log_${DateFormat('yyyyMMdd').format(startDate)}-${DateFormat('yyyyMMdd').format(endDate)}.pdf';
-    final file = File('${dir.path}/$fileName');
-    await file.writeAsBytes(await pdf.save());
-    return file;
+    return pdf.save();
   }
+
+  /// Calendar days from [start] to [end] inclusive, ignoring time of day.
+  /// Built with DateTime(y, m, d + i) rather than adding 24h so DST shifts
+  /// cannot skip or repeat a day.
+  static List<DateTime> daysInRange(DateTime start, DateTime end) {
+    final first = DateTime(start.year, start.month, start.day);
+    final last  = DateTime(end.year, end.month, end.day);
+    final days  = <DateTime>[];
+    for (var i = 0;; i++) {
+      final d = DateTime(first.year, first.month, first.day + i);
+      if (d.isAfter(last)) break;
+      days.add(d);
+    }
+    return days;
+  }
+
+  static String _dayKey(DateTime d) => '${d.year}-${d.month}-${d.day}';
 
   // ─── Firestore fetch ────────────────────────────────────────────────────────
 
@@ -117,11 +167,14 @@ class SleepLogPdfGenerator {
   ) async {
     final deviceId = await DeviceData.getDeviceUniqueId();
 
+    final days  = daysInRange(startDate, endDate);
+    if (days.isEmpty) return [];
+    final first = days.first;
+    final last  = days.last;
+
     // 月単位でまとめて並列取得
     final monthKeys = <String, (String, String)>{};
-    for (var date = startDate;
-        !date.isAfter(endDate);
-        date = date.add(const Duration(days: 1))) {
+    for (final date in days) {
       final key = '${date.year}-${date.month.toString().padLeft(2, '0')}';
       monthKeys[key] = (date.year.toString(), date.month.toString().padLeft(2, '0'));
     }
@@ -146,7 +199,7 @@ class SleepLogPdfGenerator {
         final day = int.tryParse(doc.id);
         if (day == null) continue;
         final date = DateTime(year, month, day);
-        if (date.isBefore(startDate) || date.isAfter(endDate)) continue;
+        if (date.isBefore(first) || date.isAfter(last)) continue;
         try {
           final d = doc.data();
           records.add(SleepDayRecord(
@@ -159,7 +212,13 @@ class SleepLogPdfGenerator {
             noa:             (d['NOA']    as int?) ?? 0,
             dysfunction:     (d['dysfunction'] as int?) ?? 0,
           ));
-        } catch (_) {
+        } catch (e, st) {
+          // Leave the day blank on the sheet, but report it so malformed
+          // documents do not disappear unnoticed.
+          FirebaseCrashlytics.instance.recordError(
+            e, st,
+            reason: 'PDF export: skipped unreadable sleep record',
+          );
           continue;
         }
       }
@@ -171,7 +230,8 @@ class SleepLogPdfGenerator {
 
   static pw.Widget _buildPage(
     pw.Context ctx,
-    List<SleepDayRecord> records,
+    List<DateTime> days,
+    Map<String, SleepDayRecord> byDay,
     pw.Font font, {
     required bool isFirst,
     required DateTime startDate,
@@ -186,7 +246,7 @@ class SleepLogPdfGenerator {
           _buildTitle(font, startDate, endDate),
           pw.SizedBox(height: 8),
         ],
-        ...records.map((r) => _buildDayBlock(r, font, gridW)),
+        ...days.map((d) => _buildDayBlock(d, byDay[_dayKey(d)], font, gridW)),
       ],
     );
   }
@@ -211,44 +271,73 @@ class SleepLogPdfGenerator {
     );
   }
 
-  static pw.Widget _buildDayBlock(SleepDayRecord r, pw.Font font, double gridW) {
+  static pw.Widget _buildDayBlock(
+    DateTime date,
+    SleepDayRecord? r,
+    pw.Font font,
+    double gridW,
+  ) {
     return pw.Column(children: [
       _buildAxisRow(font, gridW),
-      _buildDataRow(r, font, gridW),
+      _buildDataRow(date, r, font, gridW),
       _buildSubRow(r, font, gridW),
     ]);
   }
 
-  // Time axis header (dark navy, 15→24→1→14→15)
+  static const _labelW = 12.0;
+
+  // Time axis header (dark navy, 15→24→1→14→15). Each label is centred on
+  // its hour line (x = i/24 × gridW) so it lines up with the grid below.
   static pw.Widget _buildAxisRow(pw.Font font, double gridW) {
     const hours = [15,16,17,18,19,20,21,22,23,24,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15];
+    const half = _labelW / 2;
     return pw.Container(
       height: _headerH,
       color: _colDarkNavy,
       child: pw.Row(children: [
-        pw.SizedBox(width: _dateColW),
+        pw.SizedBox(width: _dateColW - half),
         pw.SizedBox(
-          width: gridW,
-          child: pw.Row(
-            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-            children: hours
-                .map((h) => pw.Text('$h',
-                    style: pw.TextStyle(font: font, fontSize: 5.5, color: PdfColors.white)))
-                .toList(),
+          width: gridW + _labelW,
+          height: _headerH,
+          child: pw.Stack(
+            children: [
+              for (var i = 0; i < hours.length; i++)
+                pw.Positioned(
+                  left: i / 24.0 * gridW,
+                  top: 0,
+                  child: pw.SizedBox(
+                    width: _labelW,
+                    height: _headerH,
+                    child: pw.Center(
+                      child: pw.Text('${hours[i]}',
+                          style: pw.TextStyle(
+                              font: font, fontSize: 5.5, color: PdfColors.white)),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
-        pw.SizedBox(width: _summaryColW),
+        pw.SizedBox(width: _summaryColW - half),
       ]),
     );
   }
 
-  // Main data row: date + sleep grid + sleep time
-  static pw.Widget _buildDataRow(SleepDayRecord r, pw.Font font, double gridW) {
-    final bedX        = _timeToX(r.bedTime, gridW);
-    final getUpX      = _timeToX(r.getUpTime, gridW);
-    final sleepStartX = (bedX   + r.sleepOnsetMinutes  / (24 * 60) * gridW).clamp(0.0, gridW);
-    final sleepEndX   = (getUpX - r.wakeToRiseMinutes  / (24 * 60) * gridW).clamp(0.0, gridW);
-    final sleepLabel  = _fmtDuration(r.sleepTimeMinutes);
+  // Main data row: date + sleep grid + sleep time. A day without a record
+  // keeps the date and an empty grid, like a blank line on the paper sheet.
+  static pw.Widget _buildDataRow(
+    DateTime date,
+    SleepDayRecord? r,
+    pw.Font font,
+    double gridW,
+  ) {
+    double bedX = 0, getUpX = 0, sleepStartX = 0, sleepEndX = 0;
+    if (r != null) {
+      bedX        = _timeToX(r.bedTime, gridW);
+      getUpX      = _timeToX(r.getUpTime, gridW);
+      sleepStartX = (bedX   + r.sleepOnsetMinutes / (24 * 60) * gridW).clamp(0.0, gridW);
+      sleepEndX   = (getUpX - r.wakeToRiseMinutes / (24 * 60) * gridW).clamp(0.0, gridW);
+    }
 
     return pw.Container(
       height: _dataH,
@@ -259,7 +348,7 @@ class SleepLogPdfGenerator {
           width: _dateColW,
           alignment: pw.Alignment.center,
           child: pw.Text(
-            '${DateFormat('M/d').format(r.date)}\n(${_weekday(r.date)})',
+            '${DateFormat('M/d').format(date)}\n(${_weekday(date)})',
             style: pw.TextStyle(font: font, fontSize: 7),
             textAlign: pw.TextAlign.center,
           ),
@@ -270,11 +359,13 @@ class SleepLogPdfGenerator {
           height: _dataH,
           child: pw.CustomPaint(
             size: PdfPoint(gridW, _dataH),
-            painter: (canvas, size) => _paintBand(
-              canvas, size,
-              bedX: bedX, getUpX: getUpX,
-              sleepStartX: sleepStartX, sleepEndX: sleepEndX,
-            ),
+            painter: (canvas, size) => r == null
+                ? _paintGrid(canvas, size)
+                : _paintBand(
+                    canvas, size,
+                    bedX: bedX, getUpX: getUpX,
+                    sleepStartX: sleepStartX, sleepEndX: sleepEndX,
+                  ),
           ),
         ),
         // Sleep time
@@ -282,17 +373,24 @@ class SleepLogPdfGenerator {
           width: _summaryColW,
           alignment: pw.Alignment.centerRight,
           padding: const pw.EdgeInsets.only(right: 4),
-          child: pw.Text('睡眠 $sleepLabel',
+          child: pw.Text(
+              r == null ? '' : '睡眠 ${_fmtDuration(r.sleepTimeMinutes)}',
               style: pw.TextStyle(font: font, fontSize: 6.5)),
         ),
       ]),
     );
   }
 
-  // Secondary row: WASO info + time-in-bed
-  static pw.Widget _buildSubRow(SleepDayRecord r, pw.Font font, double gridW) {
-    final inBedLabel = _fmtDuration(r.timeInBedMinutes);
-    final wasoText   = r.wasoField.isNotEmpty ? r.wasoField : '-';
+  // Secondary row: awakenings + time-in-bed
+  static pw.Widget _buildSubRow(SleepDayRecord? r, pw.Font font, double gridW) {
+    final String wasoText;
+    if (r == null) {
+      wasoText = '';
+    } else if (r.noa > 0 && r.wasoField.isNotEmpty) {
+      wasoText = '中途覚醒: ${r.noa}回（1回平均 ${r.wasoField}分）';
+    } else {
+      wasoText = '中途覚醒: ${r.noa}回';
+    }
 
     return pw.Container(
       height: _secondaryH,
@@ -304,7 +402,7 @@ class SleepLogPdfGenerator {
             padding: const pw.EdgeInsets.symmetric(horizontal: 4),
             alignment: pw.Alignment.centerLeft,
             child: pw.Text(
-              '中途覚醒: ${r.noa}回  合計: $wasoText分',
+              wasoText,
               style: pw.TextStyle(font: font, fontSize: 6, color: PdfColors.grey700),
             ),
           ),
@@ -314,7 +412,8 @@ class SleepLogPdfGenerator {
           color: PdfColors.white,
           alignment: pw.Alignment.centerRight,
           padding: const pw.EdgeInsets.only(right: 4),
-          child: pw.Text('布団 $inBedLabel',
+          child: pw.Text(
+              r == null ? '' : '布団 ${_fmtDuration(r.timeInBedMinutes)}',
               style: pw.TextStyle(font: font, fontSize: 6.5)),
         ),
       ]),
@@ -368,14 +467,7 @@ class SleepLogPdfGenerator {
     }
 
     // 3. Hourly vertical grid lines
-    g.setStrokeColor(PdfColors.grey);
-    g.setLineWidth(0.2);
-    for (var i = 1; i < 24; i++) {
-      final x = i / 24.0 * w;
-      g.moveTo(x, 0);
-      g.lineTo(x, h);
-      g.strokePath();
-    }
+    _paintGrid(g, size);
 
     // 4. Bed-time / get-up-time markers
     g.setFillColor(_colMarker);
@@ -386,6 +478,17 @@ class SleepLogPdfGenerator {
     if (getUpX >= 0 && getUpX <= w) {
       g.drawEllipse(getUpX, h / 2, 2.5, 2.5);
       g.fillPath();
+    }
+  }
+
+  static void _paintGrid(PdfGraphics g, PdfPoint size) {
+    g.setStrokeColor(PdfColors.grey);
+    g.setLineWidth(0.2);
+    for (var i = 1; i < 24; i++) {
+      final x = i / 24.0 * size.x;
+      g.moveTo(x, 0);
+      g.lineTo(x, size.y);
+      g.strokePath();
     }
   }
 

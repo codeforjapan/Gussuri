@@ -271,7 +271,7 @@ class _PrintState extends State<Print> {
             //     onPressed: isGeneratingPdf
             //         ? null
             //         : () => savePDF(
-            //               localizations.csvGenerationFailed,
+            //               localizations.pdfGenerationFailed,
             //               shareOrigin: _buttonRect(_pdfButtonKey),
             //             ),
             //     child: Text(
