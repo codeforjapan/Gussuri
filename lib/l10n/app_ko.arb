@@ -17,7 +17,7 @@
   "rateWhile": "많이\n46-60",
   "rateLong": "아주 많이\n61-",
   "inputAwakeingAfter": "중간에 잠이 깬 횟수",
-  "inputAwakeingAfterAverageTime": "평균적으로 중간에 잠에서 깨는 횟수",
+  "inputAwakeingAfterAverageTime": "중간에 깨어 있던 시간 (여러 번인 경우 평균을 알려 주세요)",
   "inputBetweenBedToSleep": "잠자리에 든 후 잠자는 데까지 걸리는 시간",
   "inputTimeInBed": "잠자리에 든 시간",
   "inputComplete": "입력 완료",
@@ -33,6 +33,8 @@
   "printLimit": "데이터 저장 기간은 ××일입니다.",
   "csvDownloadCompleted": "CSV 다운로드가 완료되었습니다",
   "csvGenerationFailed": "CSV 생성에 실패했습니다. 잠시 후에 다시 시도해 주세요",
+  "pdfGenerationFailed": "PDF 생성에 실패했습니다. 잠시 후에 다시 시도해 주세요",
+  "pdfRangeTooLong": "PDF로 출력할 수 있는 기간은 최대 {days}일입니다. 기간을 줄여 주세요",
   "printExportPdf": "PDF 수면 기록 내보내기",
   "help": "지원",
   "helpHowToUse": "앱 사용법",
@@ -50,7 +52,7 @@
   "aboutMePage4Title": "시간을 기록하세요",
   "aboutMePage4Body": "잠자리에 든 시간(취침 시각)과 침대에서 나온 시간(기상 시각)을 입력합니다.",
   "aboutMePage5Title": "야간 각성을 기록하세요",
-  "aboutMePage5Body": "밤중에 잠에서 깬 횟수와 깨어 있었던 총 시간을 기록합니다.",
+  "aboutMePage5Body": "밤중에 잠에서 깬 횟수와 1회당 평균적으로 깨어 있었던 시간을 기록합니다.",
   "aboutMePage6Title": "입면・기상 시간을 기록하세요",
   "aboutMePage6Body": "잠자리에 든 후 잠들기까지 걸린 시간과, 아침에 눈 뜨고 나서 침대에서 나오기까지 걸린 시간을 기록합니다.",
   "aboutMePage7Title": "달력으로 돌아보세요",
@@ -62,5 +64,5 @@
   "calendarSelectDate": "날짜를 선택하세요",
   "calendarNoRecord": "이 날의 기록이 없습니다",
   "edit": "편집",
-  "inputWasoLabel": "중간 각성 합계 시간"
+  "inputWasoLabel": "중간 각성 평균 시간 (1회당)"
 }

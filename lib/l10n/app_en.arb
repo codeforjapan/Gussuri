@@ -16,8 +16,8 @@
   "rateSoso": "So so\n31-45",
   "rateWhile": "Take a while\n46-60",
   "rateLong": "extremely long\n61-",
-  "inputAwakeingAfter": "Number of awakeing after you after sleeping",
-  "inputAwakeingAfterAverageTime": "Time of awakeing after you after sleeping(If it happened more than once, let me know the average.)",
+  "inputAwakeingAfter": "Times you woke up at night",
+  "inputAwakeingAfterAverageTime": "How long you stayed awake each time (average, if more than once)",
   "inputBetweenBedToSleep": "Time between getting into bed and falling asleep",
   "inputTimeInBed": "Time in bed",
   "inputComplete": "Input completed",
@@ -33,6 +33,8 @@
   "printLimit": "You can save the data for XX days.",
   "csvDownloadCompleted": "CSV download completed",
   "csvGenerationFailed": "Failed to generate CSV. Please try again later",
+  "pdfGenerationFailed": "Failed to generate PDF. Please try again later",
+  "pdfRangeTooLong": "PDF export is limited to {days} days. Please choose a shorter period",
   "printExportPdf": "Export PDF Sleep Log",
   "help": "Help",
   "helpHowToUse": "How to use this app",
@@ -50,7 +52,7 @@
   "aboutMePage4Title": "Log your sleep times",
   "aboutMePage4Body": "Enter the time you got into bed and the time you got out of bed.",
   "aboutMePage5Title": "Log nighttime awakenings",
-  "aboutMePage5Body": "Record how many times you woke up during the night and the total time you were awake.",
+  "aboutMePage5Body": "Record how many times you woke up during the night and the average time you were awake each time.",
   "aboutMePage6Title": "Log how long it took to sleep and wake up",
   "aboutMePage6Body": "Record how long it took to fall asleep after getting into bed, and how long after waking up before you got out of bed.",
   "aboutMePage7Title": "Review with the calendar",
@@ -62,5 +64,5 @@
   "calendarSelectDate": "Select a date",
   "calendarNoRecord": "No record for this day",
   "edit": "Edit",
-  "inputWasoLabel": "Total wake time"
+  "inputWasoLabel": "Average wake time (per awakening)"
 }

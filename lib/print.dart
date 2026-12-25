@@ -112,7 +112,16 @@ class _PrintState extends State<Print> {
     }
   }
 
-  Future<void> savePDF(String failMsg, {required Rect shareOrigin}) async {
+  Future<void> savePDF(String failMsg, String tooLongMsg, {required Rect shareOrigin}) async {
+    // The pickers keep start <= end; generateAndSave still rejects an empty
+    // range, which surfaces as failMsg.
+    if (SleepLogPdfGenerator.daysInRange(startDate, endDate).length >
+        SleepLogPdfGenerator.maxDays) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(tooLongMsg), backgroundColor: Colors.red),
+      );
+      return;
+    }
     setState(() => isGeneratingPdf = true);
     try {
       final file = await SleepLogPdfGenerator.generateAndSave(
@@ -163,14 +172,14 @@ class _PrintState extends State<Print> {
         ),
       ),
       onPressed: () async {
-        final selectedDate = await showDatePicker(
+        final picked = await showDatePicker(
           context: context,
-          initialDate: startDate,
+          initialDate: selectedDate,
           firstDate: DateTime(2010),
           lastDate: DateTime.now(),
         );
-        if (selectedDate != null) {
-          onPressed(selectedDate); // コールバック関数で選択された日付を親ウィジェットに通知
+        if (picked != null) {
+          onPressed(picked); // コールバック関数で選択された日付を親ウィジェットに通知
         }
       },
       child: Text(
@@ -215,6 +224,8 @@ class _PrintState extends State<Print> {
                   onPressed: (selectedDate) {
                     setState(() {
                       startDate = selectedDate;
+                      // Keep start <= end by moving the other bound along.
+                      if (startDate.isAfter(endDate)) endDate = startDate;
                     });
                   },
                 )),
@@ -228,6 +239,8 @@ class _PrintState extends State<Print> {
               onPressed: (selectedDate) {
                 setState(() {
                   endDate = selectedDate;
+                  // Keep start <= end by moving the other bound along.
+                  if (endDate.isBefore(startDate)) startDate = endDate;
                 });
               },
             ),
@@ -271,7 +284,8 @@ class _PrintState extends State<Print> {
             //     onPressed: isGeneratingPdf
             //         ? null
             //         : () => savePDF(
-            //               localizations.csvGenerationFailed,
+            //               localizations.pdfGenerationFailed,
+            //               localizations.pdfRangeTooLong(SleepLogPdfGenerator.maxDays),
             //               shareOrigin: _buttonRect(_pdfButtonKey),
             //             ),
             //     child: Text(
