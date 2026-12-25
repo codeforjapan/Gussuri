@@ -431,8 +431,8 @@ class _DetailPanel extends StatelessWidget {
               value: '${data['TASAFA'] ?? '--'}'),
           _SummaryRow(
               label: localizations.inputAwakeingAfter,
-              value: data['NOA'] is int
-                  ? localizations.summaryTimes(data['NOA'] as int)
+              value: data['NOA'] is num
+                  ? localizations.summaryTimes((data['NOA'] as num).toInt())
                   : '--'),
           _SummaryRow(
               label: localizations.inputWasoLabel,

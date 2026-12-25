@@ -27,7 +27,7 @@ class Input extends StatefulWidget {
 
 class _InputState extends State<Input> {
   List<String> _targetDays = [];
-  String formattedDate = DateFormat('yyyy年M月d日').format(DateTime.now());
+  late String formattedDate;
   Map<String, dynamic> _sleepyData = {
     "bed_time": DateTime.now(),
     "TASAFA": "",
@@ -212,7 +212,7 @@ class _InputState extends State<Input> {
                   _summaryRow('⏱', l.inputWakeingUp,
                       (_sleepyData['SOL'] as String).replaceAll('\n', ' ')),
                 if (_sleepyData['NOA'] != null)
-                  _summaryRow('👁', l.inputAwakeingAfter, l.summaryTimes(_sleepyData['NOA'] as int)),
+                  _summaryRow('👁', l.inputAwakeingAfter, l.summaryTimes((_sleepyData['NOA'] as num).toInt())),
                 if ((_sleepyData['WASO'] ?? '') != '')
                   _summaryRow('🕐', l.inputWasoLabel,
                       (_sleepyData['WASO'] as String).replaceAll('\n', ' ')),

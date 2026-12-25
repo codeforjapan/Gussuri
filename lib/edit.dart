@@ -192,7 +192,7 @@ class _EditState extends State<Edit> {
                   _summaryRow('⏱', l.inputWakeingUp,
                       (_sleepyData['SOL'] as String).replaceAll('\n', ' ')),
                 if (_sleepyData['NOA'] != null)
-                  _summaryRow('👁', l.inputAwakeingAfter, l.summaryTimes(_sleepyData['NOA'] as int)),
+                  _summaryRow('👁', l.inputAwakeingAfter, l.summaryTimes((_sleepyData['NOA'] as num).toInt())),
                 if ((_sleepyData['WASO'] ?? '') != '')
                   _summaryRow('🕐', l.inputWasoLabel,
                       (_sleepyData['WASO'] as String).replaceAll('\n', ' ')),
