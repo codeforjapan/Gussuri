@@ -58,7 +58,7 @@
   "aboutMePage7Title": "用月曆回顧",
   "aboutMePage7Body": "記錄的資料會顯示在月曆中。點選日期可以查看詳情或進行編輯。",
   "aboutMePage8Title": "匯出您的資料",
-  "aboutMePage8Body": "在匯出紀錄分頁中，可以將指定期間的睡眠紀錄匯出為 CSV 檔案。",
+  "aboutMePage8Body": "在匯出紀錄分頁中，可以將指定期間的睡眠紀錄匯出為 CSV 檔案，或匯出為看診時可出示的 PDF 睡眠記錄表（日文）。",
   "aboutMeNext": "下一步",
   "aboutMeDone": "開始使用",
   "calendarSelectDate": "請選擇日期",
