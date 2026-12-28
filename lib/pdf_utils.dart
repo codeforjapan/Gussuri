@@ -499,22 +499,24 @@ class SleepLogPdfGenerator {
           ? box(upX, _textW(upText))
           : box(upX - _textW(upText), _textW(upText));
     }
-    // Near the grid edges the clamping can still push them together; then
-    // lay them side by side in the same left-right order, inside the grid.
+    // Near the grid edges the clamping (or a widened label, below) can still
+    // push them together. Then move them apart as little as possible, keeping
+    // the left-right order: first slide the left label further left, and only
+    // if it has hit the grid edge push the right label right.
     void separate() {
       if (apart(bedBox, upBox)) return;
-      final total = bedBox.$2 + _labelGap + upBox.$2;
-      final (first, second) = bedLeft ? (bedBox, upBox) : (upBox, bedBox);
-      final anchor = bedLeft ? bedX : upX;
-      final left = (anchor - first.$2).clamp(0.0, gridW - total);
-      final a = (left, first.$2);
-      final b = (left + first.$2 + _labelGap, second.$2);
+      var (l, r) = bedLeft ? (bedBox, upBox) : (upBox, bedBox);
+      final lLeft = (r.$1 - _labelGap - l.$2).clamp(0.0, l.$1);
+      l = (lLeft, l.$2);
+      if (!apart(l, r)) {
+        r = ((l.$1 + l.$2 + _labelGap).clamp(0.0, gridW - r.$2), r.$2);
+      }
       if (bedLeft) {
-        bedBox = a;
-        upBox = b;
+        bedBox = l;
+        upBox = r;
       } else {
-        upBox = a;
-        bedBox = b;
+        upBox = l;
+        bedBox = r;
       }
     }
     separate();
