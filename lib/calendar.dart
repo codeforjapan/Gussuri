@@ -10,6 +10,12 @@ import 'package:table_calendar/table_calendar.dart';
 import 'input.dart';
 import 'gen_l10n/app_localizations.dart';
 
+/// Locale for table_calendar's intl date symbols. Our Chinese text is
+/// Traditional (Taiwan), but intl's plain 'zh' writes weekdays as 周一; Taiwan
+/// writes 週一, so Traditional Chinese devices get 'zh_TW'.
+String _calendarLocale(Locale locale) =>
+    locale.languageCode == 'zh' && locale.scriptCode == 'Hant' ? 'zh_TW' : locale.languageCode;
+
 class Calendar extends StatefulWidget {
   final Function? updateIndex;
 
@@ -178,7 +184,7 @@ class _CalendarState extends State<Calendar> {
             );
           },
         ),
-        locale: Localizations.localeOf(context).languageCode,
+        locale: _calendarLocale(Localizations.localeOf(context)),
         selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
         eventLoader: _getEventsForDay,
         onDaySelected: _onDaySelected,
