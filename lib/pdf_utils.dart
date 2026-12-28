@@ -632,10 +632,15 @@ class SleepLogPdfGenerator {
 
   static double _axisX(int minutes, double w) => minutes / _dayMinutes * w;
 
-  /// Splits [start, end) (axis minutes, start in [0, 1440)) into at most two
-  /// x-ranges inside the grid, wrapping whatever runs past the right edge.
+  /// Splits [start, end) (axis minutes) into at most two x-ranges inside the
+  /// grid, wrapping whatever runs past the right edge. start may itself be
+  /// past 24h (bed 14:50 + 23 min onset), so both ends shift back a day first.
   static List<(double, double)> _axisSegments(int start, int end, double w) {
     if (end <= start) return const [];
+    if (start >= _dayMinutes) {
+      start -= _dayMinutes;
+      end -= _dayMinutes;
+    }
     final clampedEnd = end.clamp(start, start + _dayMinutes);
     if (clampedEnd <= _dayMinutes) {
       return [(_axisX(start, w), _axisX(clampedEnd, w))];
