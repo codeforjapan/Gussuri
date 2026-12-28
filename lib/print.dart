@@ -43,9 +43,12 @@ class _PrintState extends State<Print> {
   @override
   void initState() {
     super.initState();
-    final today = DateTime.now();
-    startDate = oneMonthBefore(today);
-    endDate = today;
+    // Default to the month up to yesterday: the PDF rows are nights, and
+    // tonight has not been slept yet, so ending today would leave a blank row.
+    final now = DateTime.now();
+    final yesterday = DateTime(now.year, now.month, now.day - 1);
+    startDate = oneMonthBefore(yesterday);
+    endDate = yesterday;
   }
 
   Future<void> saveCSV(String failMsg, {required Rect shareOrigin}) async {
