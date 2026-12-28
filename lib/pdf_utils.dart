@@ -475,22 +475,37 @@ class SleepLogPdfGenerator {
         a.$1 + a.$2 + _labelGap <= b.$1 || b.$1 + b.$2 + _labelGap <= a.$1;
 
     // Like the sheet, each time sits centred under its arrow. When the two
-    // would touch (nights of a few hours), the bed time moves left of ↓ and
-    // the get-up time right of ↑ instead.
+    // would touch (nights of a few hours), each moves outward instead: the
+    // left arrow's time to its left, the right arrow's time to its right.
+    // ↑ is usually right of ↓, but a long stay in bed can wrap it to the left.
+    final bedLeft = bedX <= upX;
     var bedBox = centred(bedX, bedText);
     var upBox  = centred(upX, upText);
     if (!apart(bedBox, upBox)) {
-      bedBox = box(bedX - _textW(bedText), _textW(bedText));
-      upBox  = box(upX, _textW(upText));
+      bedBox = bedLeft
+          ? box(bedX - _textW(bedText), _textW(bedText))
+          : box(bedX, _textW(bedText));
+      upBox = bedLeft
+          ? box(upX, _textW(upText))
+          : box(upX - _textW(upText), _textW(upText));
     }
     // Near the grid edges the clamping can still push them together; then
-    // lay them side by side, keeping the pair inside the grid.
+    // lay them side by side in the same left-right order, inside the grid.
     void separate() {
       if (apart(bedBox, upBox)) return;
       final total = bedBox.$2 + _labelGap + upBox.$2;
-      final left = (bedX - bedBox.$2).clamp(0.0, gridW - total);
-      bedBox = (left, bedBox.$2);
-      upBox  = (left + bedBox.$2 + _labelGap, upBox.$2);
+      final (first, second) = bedLeft ? (bedBox, upBox) : (upBox, bedBox);
+      final anchor = bedLeft ? bedX : upX;
+      final left = (anchor - first.$2).clamp(0.0, gridW - total);
+      final a = (left, first.$2);
+      final b = (left + first.$2 + _labelGap, second.$2);
+      if (bedLeft) {
+        bedBox = a;
+        upBox = b;
+      } else {
+        upBox = a;
+        bedBox = b;
+      }
     }
     separate();
 
