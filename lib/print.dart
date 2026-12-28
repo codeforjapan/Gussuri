@@ -60,11 +60,14 @@ class _PrintState extends State<Print> {
         ['date', 'bed_time', 'TASAFA', 'get_up_time', 'dysfunction', 'WASO', 'SOL', 'NOA'],
       ];
 
+      // The range is a range of nights, as in the PDF: the night of day D is
+      // stored under D + 1 (the morning it ended), so read one day later.
+      final first = DateTime(startDate.year, startDate.month, startDate.day + 1);
+      final last = DateTime(endDate.year, endDate.month, endDate.day + 1);
+
       // 月単位でまとめて並列取得
       final monthKeys = <String, (String, String)>{};
-      for (DateTime date = startDate;
-          !date.isAfter(endDate);
-          date = date.add(const Duration(days: 1))) {
+      for (final date in SleepLogPdfGenerator.daysInRange(first, last)) {
         final key = '${date.year}-${date.month.toString().padLeft(2, '0')}';
         monthKeys[key] = (date.year.toString(), date.month.toString().padLeft(2, '0'));
       }
@@ -85,7 +88,7 @@ class _PrintState extends State<Print> {
           final day = int.tryParse(doc.id);
           if (day == null) continue;
           final date = DateTime(year, month, day);
-          if (date.isBefore(startDate) || date.isAfter(endDate)) continue;
+          if (date.isBefore(first) || date.isAfter(last)) continue;
           final data = doc.data();
           rows.add([
             DateFormat('yyyy-MM-dd').format(date),
