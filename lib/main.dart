@@ -61,7 +61,14 @@ class Gussuri extends StatelessWidget {
           return MaterialApp(
             title: 'Gussuri',
             localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
+            supportedLocales: const [
+              ...AppLocalizations.supportedLocales,
+              // Our Chinese text (app_zh.arb) is Traditional, written for
+              // Taiwan. Listing zh_Hant_TW makes Traditional Chinese devices
+              // resolve here, so Material widgets use Taiwan strings instead
+              // of Simplified (zh) or Hong Kong (zh_Hant) ones.
+              Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant', countryCode: 'TW'),
+            ],
             debugShowCheckedModeBanner: false,
             theme: ThemeData(useMaterial3: false),
             home: showOnboarding ? const AboutMe(isOnboarding: true) : const Base(),
