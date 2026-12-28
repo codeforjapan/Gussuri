@@ -522,16 +522,21 @@ class SleepLogPdfGenerator {
     separate();
 
     // The awakening note takes the first free spot: midway between the
-    // arrows, after the get-up time, or before the bed time. The times
-    // themselves never move for it.
+    // arrows, after the get-up time, before the bed time, or outside the
+    // pair. The times themselves never move for it.
     String? middle;
     (double, double)? middleBox;
     if (waso != null) {
       final w = _textW(waso);
+      final (lBox, rBox) = bedLeft ? (bedBox, upBox) : (upBox, bedBox);
       final candidates = [
         if (upX > bedX) ((bedX + upX) / 2 - w / 2, w),
         (upBox.$1 + upBox.$2 + _labelGap * 2, w),
         (bedBox.$1 - _labelGap * 2 - w, w),
+        // When ↑ has wrapped left of ↓ the two spots above lie between the
+        // labels, so also try outside the pair on either side.
+        if (!bedLeft) (rBox.$1 + rBox.$2 + _labelGap * 2, w),
+        if (!bedLeft) (lBox.$1 - _labelGap * 2 - w, w),
       ];
       for (final c in candidates) {
         final fits = c.$1 >= 0 && c.$1 + c.$2 <= gridW;
