@@ -35,6 +35,11 @@ class SleepDayRecord {
     required this.dysfunction,
   });
 
+  /// A record stored under [date] is the sleep from the night before into
+  /// that morning ("前日夜から当日朝"). The sheet labels a row with the date
+  /// the night began, so this record goes in the row for the previous day.
+  DateTime get nightDate => DateTime(date.year, date.month, date.day - 1);
+
   int get sleepOnsetMinutes  => _catToMin(sleepOnsetField);
   int get wakeToRiseMinutes  => _catToMin(wakeToRiseField);
 
@@ -125,9 +130,9 @@ class SleepLogPdfGenerator {
     return file;
   }
 
-  /// Renders the sheet. One row per calendar day from [startDate] to
-  /// [endDate] (inclusive); days without a record are left blank, as on the
-  /// paper sheet, so gaps in the log stay visible.
+  /// Renders the sheet. One row per night from [startDate] to [endDate]
+  /// (inclusive), keyed by [SleepDayRecord.nightDate]; nights without a
+  /// record are left blank, as on the paper sheet, so gaps stay visible.
   static Future<Uint8List> buildPdf({
     required List<SleepDayRecord> records,
     required DateTime startDate,
@@ -135,7 +140,7 @@ class SleepLogPdfGenerator {
     required pw.Font font,
   }) async {
     final days = daysInRange(startDate, endDate);
-    final byDay = {for (final r in records) _dayKey(r.date): r};
+    final byDay = {for (final r in records) _dayKey(r.nightDate): r};
     final pdf = pw.Document();
 
     final pages = <List<DateTime>>[];
@@ -183,7 +188,11 @@ class SleepLogPdfGenerator {
   ) async {
     final deviceId = await DeviceData.getDeviceUniqueId();
 
-    final days  = daysInRange(startDate, endDate);
+    // The night of day D is stored under D + 1 (the morning it ended).
+    final days  = daysInRange(
+      DateTime(startDate.year, startDate.month, startDate.day + 1),
+      DateTime(endDate.year, endDate.month, endDate.day + 1),
+    );
     if (days.isEmpty) return [];
     final first = days.first;
     final last  = days.last;
@@ -304,6 +313,7 @@ class SleepLogPdfGenerator {
       crossAxisAlignment: pw.CrossAxisAlignment.stretch,
       children: [
         pw.Text(
+      '日付は布団に入った夜の日付です（12/1の夜に寝て12/2の朝に起きた睡眠は12/1の行）。'
       '↓は布団に入った時刻、↑は布団から出た時刻です。時刻のあとの数字は、寝つくまで／目が覚めてから布団を出るまでにかかった時間（分）です。'
       '斜線は寝ついてから目が覚めるまでの目安で、アプリで選んだ時間の幅の中央の値から描いています（夜中に目が覚めていた時間も含みます）。'
       '中途覚醒は時刻を記録していないため、回数と1回あたりの時間を下の段に記しています。右の睡眠時間は、中途覚醒の合計（回数×1回あたり）も差し引いた値です。',
@@ -726,7 +736,9 @@ class SleepLogPdfGenerator {
       const ['月', '火', '水', '木', '金', '土', '日'][d.weekday - 1];
 
   static Future<pw.Font> _loadFont() async {
-    final data = await rootBundle.load('assets/NotoSansJP-VariableFont_wght.ttf');
+    // A static Regular instance: the pdf package ignores variable-font axes,
+    // and the variable font's default instance is Thin (wght 100).
+    final data = await rootBundle.load('assets/NotoSansJP-Regular.ttf');
     return pw.Font.ttf(data.buffer.asByteData());
   }
 }
