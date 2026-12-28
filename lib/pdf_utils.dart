@@ -35,6 +35,11 @@ class SleepDayRecord {
     required this.dysfunction,
   });
 
+  /// A record stored under [date] is the sleep from the night before into
+  /// that morning ("前日夜から当日朝"). The sheet labels a row with the date
+  /// the night began, so this record goes in the row for the previous day.
+  DateTime get nightDate => DateTime(date.year, date.month, date.day - 1);
+
   int get sleepOnsetMinutes  => _catToMin(sleepOnsetField);
   int get wakeToRiseMinutes  => _catToMin(wakeToRiseField);
 
@@ -65,8 +70,8 @@ int _catToMin(String? v) => switch (v) {
   _       => 0,
 };
 
-/// Human-readable label for a duration category ('61-' → '61分以上').
-String _catLabel(String v) => v == '61-' ? '61分以上' : '$v分';
+/// Compact label for a duration category in minutes ('16-30', '61-' → '61〜').
+String _catShort(String v) => v == '61-' ? '61〜' : v;
 
 // ─── Generator ─────────────────────────────────────────────────────────────────
 
@@ -85,18 +90,18 @@ class SleepLogPdfGenerator {
   static final _pageFormat = PdfPageFormat.a4.copyWith(
     marginTop: 20, marginBottom: 20, marginLeft: 20, marginRight: 20,
   );
-  static const double _dateColW    = 50.0;
-  static const double _summaryColW = 72.0;
+  static const double _dateColW    = 44.0;
+  static const double _summaryColW = 64.0;
   static const double _headerH     = 11.0;
-  static const double _dataH       = 26.0;
-  static const double _secondaryH  = 13.0;
+  static const double _upperH      = 24.0; // sleep band
+  static const double _lowerH      = 14.0; // times and minutes, as on the sheet
 
-  // Palette (mimics the blue NCNP sheet)
-  static final _colDarkNavy   = PdfColor.fromHex('#2C3E6E');
-  static final _colLightBlue  = PdfColor.fromHex('#C8DCEA');
-  static final _colBedFill    = PdfColor.fromHex('#8BA3C8');
-  static final _colSleepFill  = PdfColor.fromHex('#1E3A6E');
-  static final _colMarker     = PdfColor.fromHex('#E91E8C');
+  // Palette taken from the NCNP sheet
+  static final _colHeader   = PdfColor.fromHex('#3F4D63'); // axis header
+  static final _colInk      = PdfColor.fromHex('#26344F'); // band, text
+  static final _colRule     = PdfColor.fromHex('#7E96C0'); // grid lines
+  static final _colLowerBg  = PdfColor.fromHex('#E3ECE9'); // lower row tint
+  static final _colArrow    = PdfColor.fromHex('#1A1A1A');
 
   // ─── Public entry point ────────────────────────────────────────────────────
 
@@ -125,9 +130,9 @@ class SleepLogPdfGenerator {
     return file;
   }
 
-  /// Renders the sheet. One row per calendar day from [startDate] to
-  /// [endDate] (inclusive); days without a record are left blank, as on the
-  /// paper sheet, so gaps in the log stay visible.
+  /// Renders the sheet. One row per night from [startDate] to [endDate]
+  /// (inclusive), keyed by [SleepDayRecord.nightDate]; nights without a
+  /// record are left blank, as on the paper sheet, so gaps stay visible.
   static Future<Uint8List> buildPdf({
     required List<SleepDayRecord> records,
     required DateTime startDate,
@@ -135,7 +140,7 @@ class SleepLogPdfGenerator {
     required pw.Font font,
   }) async {
     final days = daysInRange(startDate, endDate);
-    final byDay = {for (final r in records) _dayKey(r.date): r};
+    final byDay = {for (final r in records) _dayKey(r.nightDate): r};
     final pdf = pw.Document();
 
     final pages = <List<DateTime>>[];
@@ -183,7 +188,11 @@ class SleepLogPdfGenerator {
   ) async {
     final deviceId = await DeviceData.getDeviceUniqueId();
 
-    final days  = daysInRange(startDate, endDate);
+    // The night of day D is stored under D + 1 (the morning it ended).
+    final days  = daysInRange(
+      DateTime(startDate.year, startDate.month, startDate.day + 1),
+      DateTime(endDate.year, endDate.month, endDate.day + 1),
+    );
     if (days.isEmpty) return [];
     final first = days.first;
     final last  = days.last;
@@ -256,13 +265,17 @@ class SleepLogPdfGenerator {
     final gridW = ctx.page.pageFormat.availableWidth - _dateColW - _summaryColW;
 
     return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
       children: [
         if (isFirst) ...[
           _buildTitle(font, startDate, endDate),
-          pw.SizedBox(height: 8),
+          pw.SizedBox(height: 10),
         ],
-        ...days.map((d) => _buildDayBlock(d, byDay[_dayKey(d)], font, gridW)),
+        for (var i = 0; i < days.length; i++)
+          _buildDayBlock(days[i], byDay[_dayKey(days[i])], font, gridW,
+              withLabels: i == 0),
+        pw.Spacer(),
+        _buildLegend(font),
       ],
     );
   }
@@ -273,209 +286,338 @@ class SleepLogPdfGenerator {
     DateTime end,
   ) {
     return pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
         pw.Text('SELF MONITORING',
-            style: pw.TextStyle(font: font, fontSize: 8, color: PdfColors.grey600)),
+            style: pw.TextStyle(
+                font: font, fontSize: 8, letterSpacing: 4, color: _colInk)),
+        pw.SizedBox(height: 2),
         pw.Text('睡眠記録シート',
-            style: pw.TextStyle(font: font, fontSize: 20, fontWeight: pw.FontWeight.bold)),
+            style: pw.TextStyle(
+                font: font,
+                fontSize: 18,
+                letterSpacing: 4,
+                fontWeight: pw.FontWeight.bold,
+                color: _colInk)),
+        pw.SizedBox(height: 2),
         pw.Text(
           '${DateFormat('yyyy年M月d日').format(start)}  〜  ${DateFormat('yyyy年M月d日').format(end)}',
-          style: pw.TextStyle(font: font, fontSize: 9),
+          style: pw.TextStyle(font: font, fontSize: 9, color: _colInk),
         ),
       ],
     );
   }
 
+  static pw.Widget _buildLegend(pw.Font font) {
+    final small = pw.TextStyle(font: font, fontSize: 5.5, color: PdfColors.grey700);
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+      children: [
+        pw.Text(
+      '日付は布団に入った夜の日付です（12/1の夜に寝て12/2の朝に起きた睡眠は12/1の行）。'
+      '↓は布団に入った時刻、↑は布団から出た時刻です。時刻のあとの数字は、寝つくまで／目が覚めてから布団を出るまでにかかった時間（分）です。'
+      '斜線は寝ついてから目が覚めるまでの目安で、アプリで選んだ時間の幅の中央の値から描いています（夜中に目が覚めていた時間も含みます）。'
+      '中途覚醒は時刻を記録していないため、回数と1回あたりの時間を下の段に記しています。右の睡眠時間は、中途覚醒の合計（回数×1回あたり）も差し引いた値です。',
+      style: small,
+        ),
+        pw.SizedBox(height: 3),
+        pw.Text(
+          '様式: 睡眠記録シート（国立研究開発法人国立精神・神経医療研究センター 認知行動療法センター）',
+          style: small,
+          textAlign: pw.TextAlign.center,
+        ),
+      ],
+    );
+  }
+
+  /// One day: the axis header, then the band row and the times row, with the
+  /// date on the left and sleep / time-in-bed on the right, as on the sheet.
   static pw.Widget _buildDayBlock(
     DateTime date,
     SleepDayRecord? r,
     pw.Font font,
-    double gridW,
-  ) {
+    double gridW, {
+    required bool withLabels,
+  }) {
+    final ink = pw.TextStyle(font: font, fontSize: 7, color: _colInk);
+    final rule = pw.BorderSide(color: _colRule, width: 0.5);
+
     return pw.Column(children: [
-      _buildAxisRow(font, gridW),
-      _buildDataRow(date, r, font, gridW),
-      _buildSubRow(r, font, gridW),
+      _buildAxisRow(font, gridW, withLabels: withLabels),
+      pw.Container(
+        decoration: pw.BoxDecoration(border: pw.Border(bottom: rule)),
+        child: pw.Row(children: [
+          // Date
+          pw.Container(
+            width: _dateColW,
+            height: _upperH + _lowerH,
+            color: PdfColors.white,
+            alignment: pw.Alignment.center,
+            child: pw.Text(
+              '${DateFormat('M/d').format(date)}\n(${_weekday(date)})',
+              style: ink.copyWith(fontSize: 8),
+              textAlign: pw.TextAlign.center,
+            ),
+          ),
+          // Band row + times row
+          pw.Container(
+            width: gridW,
+            decoration: pw.BoxDecoration(
+                border: pw.Border(left: rule, right: rule)),
+            child: pw.Column(children: [
+              pw.SizedBox(
+                width: gridW,
+                height: _upperH,
+                child: pw.CustomPaint(
+                  size: PdfPoint(gridW, _upperH),
+                  painter: (canvas, size) => _paintUpper(canvas, size, r),
+                ),
+              ),
+              pw.Container(
+                width: gridW,
+                height: _lowerH,
+                color: _colLowerBg,
+                child: r == null ? null : _buildTimes(r, font, gridW),
+              ),
+            ]),
+          ),
+          // Sleep time / time in bed
+          pw.Container(
+            width: _summaryColW,
+            height: _upperH + _lowerH,
+            color: PdfColors.white,
+            padding: const pw.EdgeInsets.only(right: 4),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.end,
+              mainAxisAlignment: pw.MainAxisAlignment.spaceEvenly,
+              children: [
+                pw.Text(r == null ? '' : _fmtDuration(r.sleepTimeMinutes),
+                    style: ink),
+                pw.Text(r == null ? '' : _fmtDuration(r.timeInBedMinutes),
+                    style: ink),
+              ],
+            ),
+          ),
+        ]),
+      ),
     ]);
   }
 
   static const _labelW = 12.0;
 
-  // Time axis header (dark navy, 15→24→1→14→15). Each label is centred on
-  // its hour line (x = i/24 × gridW) so it lines up with the grid below.
-  static pw.Widget _buildAxisRow(pw.Font font, double gridW) {
+  // Time axis header (15→24→1→14→15). Each label is centred on its hour line
+  // (x = i/24 × gridW) so it lines up with the grid below. The first row of a
+  // page also carries the column titles, like the top row of the sheet.
+  static pw.Widget _buildAxisRow(pw.Font font, double gridW,
+      {required bool withLabels}) {
     const hours = [15,16,17,18,19,20,21,22,23,24,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15];
     const half = _labelW / 2;
+    final white = pw.TextStyle(font: font, color: PdfColors.white);
     return pw.Container(
-      height: _headerH,
-      color: _colDarkNavy,
+      height: withLabels ? _headerH + 8 : _headerH,
+      color: _colHeader,
       child: pw.Row(children: [
-        pw.SizedBox(width: _dateColW - half),
+        pw.SizedBox(
+          width: _dateColW - half,
+          child: withLabels
+              ? pw.Center(child: pw.Text('日付', style: white.copyWith(fontSize: 6)))
+              : null,
+        ),
         pw.SizedBox(
           width: gridW + _labelW,
-          height: _headerH,
           child: pw.Stack(
             children: [
               for (var i = 0; i < hours.length; i++)
                 pw.Positioned(
                   left: i / 24.0 * gridW,
                   top: 0,
+                  bottom: 0,
                   child: pw.SizedBox(
                     width: _labelW,
-                    height: _headerH,
                     child: pw.Center(
                       child: pw.Text('${hours[i]}',
-                          style: pw.TextStyle(
-                              font: font, fontSize: 5.5, color: PdfColors.white)),
+                          style: white.copyWith(fontSize: withLabels ? 7 : 6)),
                     ),
                   ),
                 ),
             ],
           ),
         ),
-        pw.SizedBox(width: _summaryColW - half),
-      ]),
-    );
-  }
-
-  // Main data row: date + sleep grid + sleep time. A day without a record
-  // keeps the date and an empty grid, like a blank line on the paper sheet.
-  static pw.Widget _buildDataRow(
-    DateTime date,
-    SleepDayRecord? r,
-    pw.Font font,
-    double gridW,
-  ) {
-    // Axis minutes, unwrapped (may exceed 1440; _paintBand wraps them).
-    var bedStart = 0, bedEnd = 0;
-    if (r != null) {
-      bedStart = _axisMinutes(r.bedTime);
-      bedEnd   = bedStart + r.timeInBedMinutes;
-    }
-    final sleepStart = r == null ? 0 : bedStart + r.sleepOnsetMinutes;
-    final sleepEnd   = r == null ? 0 : bedEnd - r.wakeToRiseMinutes;
-
-    return pw.Container(
-      height: _dataH,
-      color: _colLightBlue,
-      child: pw.Row(children: [
-        // Date
-        pw.Container(
-          width: _dateColW,
-          alignment: pw.Alignment.center,
-          child: pw.Text(
-            '${DateFormat('M/d').format(date)}\n(${_weekday(date)})',
-            style: pw.TextStyle(font: font, fontSize: 7),
-            textAlign: pw.TextAlign.center,
-          ),
-        ),
-        // Sleep band grid
         pw.SizedBox(
-          width: gridW,
-          height: _dataH,
-          child: pw.CustomPaint(
-            size: PdfPoint(gridW, _dataH),
-            painter: (canvas, size) => r == null
-                ? _paintGrid(canvas, size)
-                : _paintBand(
-                    canvas, size,
-                    bedStart: bedStart, bedEnd: bedEnd,
-                    sleepStart: sleepStart, sleepEnd: sleepEnd,
-                  ),
-          ),
-        ),
-        // Sleep time
-        pw.Container(
-          width: _summaryColW,
-          alignment: pw.Alignment.centerRight,
-          padding: const pw.EdgeInsets.only(right: 4),
-          child: pw.Text(
-              r == null ? '' : '睡眠 ${_fmtDuration(r.sleepTimeMinutes)}',
-              style: pw.TextStyle(font: font, fontSize: 6.5)),
+          width: _summaryColW - half,
+          child: withLabels
+              ? pw.Column(
+                  mainAxisAlignment: pw.MainAxisAlignment.center,
+                  children: [
+                    pw.Text('睡眠時間', style: white.copyWith(fontSize: 5.5)),
+                    pw.Text('布団時間', style: white.copyWith(fontSize: 5.5)),
+                  ],
+                )
+              : null,
         ),
       ]),
     );
   }
 
-  // Secondary row: awakenings + time-in-bed
-  static pw.Widget _buildSubRow(SleepDayRecord? r, pw.Font font, double gridW) {
-    final String wasoText;
-    if (r == null) {
-      wasoText = '';
-    } else if (r.noa > 0 && r.wasoAverageMinutes > 0) {
-      // '0' (never picked) and '' both map to 0 min and are not shown.
-      wasoText = '中途覚醒: ${r.noa}回（1回平均 ${_catLabel(r.wasoField)}）';
-    } else {
-      wasoText = '中途覚醒: ${r.noa}回';
+  // ─── Times row: "23:00(16-30)" under ↓, "7:00(0-15)" under ↑ ─────────────────
+
+  static const _timeFontSize = 6.5;
+  static const _labelGap = 3.0;
+
+  /// Rough text width for the bundled Noto Sans JP: Latin digits and
+  /// punctuation are about half an em, kana/kanji a full em. Only used to keep
+  /// labels apart, so it errs on the wide side.
+  static double _textW(String t) =>
+      t.runes.fold(0.0, (w, c) => w + (c < 0x80 ? 0.58 : 1.0)) * _timeFontSize + 2;
+
+  static pw.Widget _buildTimes(SleepDayRecord r, pw.Font font, double gridW) {
+    final style = pw.TextStyle(font: font, fontSize: _timeFontSize, color: _colInk);
+    final bedX = _axisX(_axisMinutes(r.bedTime), gridW);
+    final upX  = _axisX(_getUpAxis(r), gridW);
+
+    final bedText = '${DateFormat('H:mm').format(r.bedTime)}${_paren(r.sleepOnsetField)}';
+    var upText    = '${DateFormat('H:mm').format(r.getUpTime)}${_paren(r.wakeToRiseField)}';
+    final waso    = _wasoText(r);
+
+    // A box [left, left + width) kept inside the grid.
+    (double, double) box(double left, double w) => (left.clamp(0.0, gridW - w), w);
+    (double, double) centred(double x, String t) => box(x - _textW(t) / 2, _textW(t));
+    bool apart((double, double) a, (double, double) b) =>
+        a.$1 + a.$2 + _labelGap <= b.$1 || b.$1 + b.$2 + _labelGap <= a.$1;
+
+    // Like the sheet, each time sits centred under its arrow. When the two
+    // would touch (nights of a few hours), each moves outward instead: the
+    // left arrow's time to its left, the right arrow's time to its right.
+    // ↑ is usually right of ↓, but a long stay in bed can wrap it to the left.
+    final bedLeft = bedX <= upX;
+    var bedBox = centred(bedX, bedText);
+    var upBox  = centred(upX, upText);
+    if (!apart(bedBox, upBox)) {
+      bedBox = bedLeft
+          ? box(bedX - _textW(bedText), _textW(bedText))
+          : box(bedX, _textW(bedText));
+      upBox = bedLeft
+          ? box(upX, _textW(upText))
+          : box(upX - _textW(upText), _textW(upText));
+    }
+    // Near the grid edges the clamping (or a widened label, below) can still
+    // push them together. Then move them apart as little as possible, keeping
+    // the left-right order: first slide the left label further left, and only
+    // if it has hit the grid edge push the right label right.
+    void separate() {
+      if (apart(bedBox, upBox)) return;
+      var (l, r) = bedLeft ? (bedBox, upBox) : (upBox, bedBox);
+      final lLeft = (r.$1 - _labelGap - l.$2).clamp(0.0, l.$1);
+      l = (lLeft, l.$2);
+      if (!apart(l, r)) {
+        r = ((l.$1 + l.$2 + _labelGap).clamp(0.0, gridW - r.$2), r.$2);
+      }
+      if (bedLeft) {
+        bedBox = l;
+        upBox = r;
+      } else {
+        upBox = l;
+        bedBox = r;
+      }
+    }
+    separate();
+
+    // The awakening note takes the first free spot: midway between the
+    // arrows, after the get-up time, before the bed time, or outside the
+    // pair. The times themselves never move for it.
+    String? middle;
+    (double, double)? middleBox;
+    if (waso != null) {
+      final w = _textW(waso);
+      final (lBox, rBox) = bedLeft ? (bedBox, upBox) : (upBox, bedBox);
+      final candidates = [
+        if (upX > bedX) ((bedX + upX) / 2 - w / 2, w),
+        (upBox.$1 + upBox.$2 + _labelGap * 2, w),
+        (bedBox.$1 - _labelGap * 2 - w, w),
+        // When ↑ has wrapped left of ↓ the two spots above lie between the
+        // labels, so also try outside the pair on either side.
+        if (!bedLeft) (rBox.$1 + rBox.$2 + _labelGap * 2, w),
+        if (!bedLeft) (lBox.$1 - _labelGap * 2 - w, w),
+      ];
+      for (final c in candidates) {
+        final fits = c.$1 >= 0 && c.$1 + c.$2 <= gridW;
+        if (fits && apart(c, bedBox) && apart(c, upBox)) {
+          middle = waso;
+          middleBox = c;
+          break;
+        }
+      }
+      if (middle == null) {
+        upText = '$upText  $waso';
+        upBox = box(upBox.$1, _textW(upText));
+        separate();
+      }
     }
 
-    return pw.Container(
-      height: _secondaryH,
-      child: pw.Row(children: [
-        pw.SizedBox(width: _dateColW),
-        pw.Expanded(
+    pw.Widget label(String text, (double, double) bx) => pw.Positioned(
+          left: bx.$1,
+          top: 0,
+          bottom: 0,
           child: pw.Container(
-            color: PdfColors.white,
-            padding: const pw.EdgeInsets.symmetric(horizontal: 4),
-            alignment: pw.Alignment.centerLeft,
-            child: pw.Text(
-              wasoText,
-              style: pw.TextStyle(font: font, fontSize: 6, color: PdfColors.grey700),
-            ),
+            width: bx.$2,
+            alignment: pw.Alignment.center,
+            child: pw.Text(text, style: style, maxLines: 1, softWrap: false),
           ),
-        ),
-        pw.Container(
-          width: _summaryColW,
-          color: PdfColors.white,
-          alignment: pw.Alignment.centerRight,
-          padding: const pw.EdgeInsets.only(right: 4),
-          child: pw.Text(
-              r == null ? '' : '布団 ${_fmtDuration(r.timeInBedMinutes)}',
-              style: pw.TextStyle(font: font, fontSize: 6.5)),
-        ),
-      ]),
-    );
+        );
+
+    return pw.Stack(children: [
+      label(bedText, bedBox),
+      if (middle != null) label(middle, middleBox!),
+      label(upText, upBox),
+    ]);
   }
 
-  // ─── Custom paint: sleep band ───────────────────────────────────────────────
+  /// '(16-30)' for a picked duration category, '' when none was picked.
+  static String _paren(String field) =>
+      _catToMin(field) > 0 ? '(${_catShort(field)})' : '';
 
-  /// Draws one night. All arguments are minutes on the 15:00-based axis and
-  /// may run past 24h (e.g. bed 06:00 → get up 15:30); anything past the
-  /// right edge wraps to the left edge, so the band never disappears.
-  static void _paintBand(
-    PdfGraphics g,
-    PdfPoint size, {
-    required int bedStart,
-    required int bedEnd,
-    required int sleepStart,
-    required int sleepEnd,
-  }) {
+  static String? _wasoText(SleepDayRecord r) {
+    if (r.noa <= 0) return null;
+    return r.wasoAverageMinutes > 0
+        ? '中途覚醒${r.noa}回(1回${_catShort(r.wasoField)})'
+        : '中途覚醒${r.noa}回';
+  }
+
+  // ─── Custom paint: grid, sleep band, arrows ─────────────────────────────────
+
+  /// Draws the band row. Axis minutes may run past 24h (e.g. bed 06:00 →
+  /// get up 15:30); anything past the right edge wraps to the left edge, so
+  /// the band never disappears. PDF coordinates: y grows upwards.
+  static void _paintUpper(PdfGraphics g, PdfPoint size, SleepDayRecord? r) {
     final w = size.x;
     final h = size.y;
 
-    // 1. Bed area (light blue fill)
-    g.setFillColor(_colBedFill);
-    for (final (x0, x1) in _axisSegments(bedStart, bedEnd, w)) {
-      g.drawRect(x0, 1, x1 - x0, h - 2);
-      g.fillPath();
-    }
+    g.setFillColor(PdfColors.white);
+    g.drawRect(0, 0, w, h);
+    g.fillPath();
+    _paintGrid(g, size);
+    if (r == null) return;
 
-    // 2. Sleep band: dark fill + diagonal hatching
+    final bedStart   = _axisMinutes(r.bedTime);
+    final bedEnd     = bedStart + r.timeInBedMinutes;
+    final sleepStart = bedStart + r.sleepOnsetMinutes;
+    final sleepEnd   = bedEnd - r.wakeToRiseMinutes;
+
+    // Sleep: outlined box with diagonal hatching, as drawn on the sheet.
+    const top = 3.5, bottom = 3.5;
+    final bandH = h - top - bottom;
     for (final (sx, ex) in _axisSegments(sleepStart, sleepEnd, w)) {
       final sw = ex - sx;
-      g.setFillColor(_colSleepFill);
-      g.drawRect(sx, 1, sw, h - 2);
+      g.setFillColor(PdfColors.white);
+      g.drawRect(sx, bottom, sw, bandH);
       g.fillPath();
 
-      g.setStrokeColor(PdfColors.white);
-      g.setLineWidth(0.5);
-      const spacing = 4.0;
-      final bandH = h - 2;
+      g.setStrokeColor(_colInk);
+      g.setLineWidth(0.6);
+      const spacing = 2.6;
       for (var d = -bandH; d <= sw; d += spacing) {
         final seg = _clipLine(
-          sx + d, 1.0, sx + d + bandH, h - 1.0,
-          sx, 1.0, sx + sw, h - 1.0,
+          sx + d, bottom, sx + d + bandH, bottom + bandH,
+          sx, bottom, sx + sw, bottom + bandH,
         );
         if (seg != null) {
           g.moveTo(seg[0], seg[1]);
@@ -483,27 +625,54 @@ class SleepLogPdfGenerator {
           g.strokePath();
         }
       }
+      g.setLineWidth(0.9);
+      g.drawRect(sx, bottom, sw, bandH);
+      g.strokePath();
     }
 
-    // 3. Hourly vertical grid lines
-    _paintGrid(g, size);
+    // ↓ at bed time, ↑ at get-up time.
+    _paintArrow(g, _axisX(bedStart % _dayMinutes, w), h, down: true);
+    _paintArrow(g, _axisX(_getUpAxis(r), w), h, down: false);
+  }
 
-    // 4. Bed-time / get-up-time markers
-    g.setFillColor(_colMarker);
-    for (final m in [bedStart, bedEnd]) {
-      g.drawEllipse(_axisX(m % _dayMinutes, w), h / 2, 2.5, 2.5);
-      g.fillPath();
-    }
+  static void _paintArrow(PdfGraphics g, double x, double h, {required bool down}) {
+    const head = 2.2;
+    final tip  = down ? 2.5 : h - 2.5;
+    final tail = down ? h - 2.5 : 2.5;
+    g.setStrokeColor(_colArrow);
+    g.setLineWidth(0.9);
+    g.moveTo(x, tail);
+    g.lineTo(x, tip + (down ? head : -head));
+    g.strokePath();
+    g.setFillColor(_colArrow);
+    final back = down ? tip + head * 1.6 : tip - head * 1.6;
+    g.moveTo(x, tip);
+    g.lineTo(x - head, back);
+    g.lineTo(x + head, back);
+    g.closePath();
+    g.fillPath();
   }
 
   static const _dayMinutes = 24 * 60;
 
+  /// Get-up position on the axis (0–1440). A get-up landing exactly on 15:00
+  /// stays at the right edge where its band ends (1440), not at the left edge.
+  static int _getUpAxis(SleepDayRecord r) {
+    final end = (_axisMinutes(r.bedTime) + r.timeInBedMinutes) % _dayMinutes;
+    return end == 0 && r.timeInBedMinutes > 0 ? _dayMinutes : end;
+  }
+
   static double _axisX(int minutes, double w) => minutes / _dayMinutes * w;
 
-  /// Splits [start, end) (axis minutes, start in [0, 1440)) into at most two
-  /// x-ranges inside the grid, wrapping whatever runs past the right edge.
+  /// Splits [start, end) (axis minutes) into at most two x-ranges inside the
+  /// grid, wrapping whatever runs past the right edge. start may itself be
+  /// past 24h (bed 14:50 + 23 min onset), so both ends shift back a day first.
   static List<(double, double)> _axisSegments(int start, int end, double w) {
     if (end <= start) return const [];
+    if (start >= _dayMinutes) {
+      start -= _dayMinutes;
+      end -= _dayMinutes;
+    }
     final clampedEnd = end.clamp(start, start + _dayMinutes);
     if (clampedEnd <= _dayMinutes) {
       return [(_axisX(start, w), _axisX(clampedEnd, w))];
@@ -514,15 +683,23 @@ class SleepLogPdfGenerator {
     ];
   }
 
+  /// Hour lines, dashed half-hour lines, and a heavier line at midnight.
   static void _paintGrid(PdfGraphics g, PdfPoint size) {
-    g.setStrokeColor(PdfColors.grey);
-    g.setLineWidth(0.2);
-    for (var i = 1; i < 24; i++) {
-      final x = i / 24.0 * size.x;
+    g.setStrokeColor(_colRule);
+    for (var i = 1; i < 48; i++) {
+      final x = i / 48.0 * size.x;
+      if (i.isOdd) {
+        g.setLineWidth(0.3);
+        g.setLineDashPattern([1, 1]);
+      } else {
+        g.setLineWidth(i == 18 ? 1.0 : 0.5); // i == 18 → 24:00
+        g.setLineDashPattern();
+      }
       g.moveTo(x, 0);
       g.lineTo(x, size.y);
       g.strokePath();
     }
+    g.setLineDashPattern();
   }
 
   // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -566,7 +743,9 @@ class SleepLogPdfGenerator {
       const ['月', '火', '水', '木', '金', '土', '日'][d.weekday - 1];
 
   static Future<pw.Font> _loadFont() async {
-    final data = await rootBundle.load('assets/NotoSansJP-VariableFont_wght.ttf');
+    // A static Regular instance: the pdf package ignores variable-font axes,
+    // and the variable font's default instance is Thin (wght 100).
+    final data = await rootBundle.load('assets/NotoSansJP-Regular.ttf');
     return pw.Font.ttf(data.buffer.asByteData());
   }
 }

@@ -63,7 +63,7 @@
   "aboutMePage7Title": "カレンダーで振り返ろう",
   "aboutMePage7Body": "記録したデータはカレンダーに一覧表示されます。日付をタップすると詳細の確認・編集ができます。",
   "aboutMePage8Title": "データをエクスポートしよう",
-  "aboutMePage8Body": "印刷タブから、指定した期間の睡眠記録をCSVファイルとして書き出すことができます。",
+  "aboutMePage8Body": "印刷タブから、指定した期間の睡眠記録をCSVファイルや、受診のときに見せられるPDFの睡眠記録シートとして書き出すことができます。",
   "aboutMeNext": "次へ",
   "aboutMeDone": "はじめる",
   "calendarSelectDate": "日付を選んでください",
