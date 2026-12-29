@@ -103,17 +103,17 @@ class _PrintState extends State<Print> {
         }
       }
 
-      final csvData = const ListToCsvConverter().convert(rows);
+      final csvData = const CsvEncoder().convert(rows);
       final dir = await getTemporaryDirectory();
       final fileName = 'sleep_record_${DateFormat('yyyyMMdd').format(startDate)}-${DateFormat('yyyyMMdd').format(endDate)}.csv';
       final file = File('${dir.path}/$fileName');
       await file.writeAsString(csvData);
 
-      await Share.shareXFiles(
-        [XFile(file.path, mimeType: 'text/csv')],
+      await SharePlus.instance.share(ShareParams(
+        files: [XFile(file.path, mimeType: 'text/csv')],
         fileNameOverrides: [fileName],
         sharePositionOrigin: shareOrigin,
-      );
+      ));
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -143,11 +143,11 @@ class _PrintState extends State<Print> {
       );
       final fileName =
           'sleep_log_${DateFormat('yyyyMMdd').format(startDate)}-${DateFormat('yyyyMMdd').format(endDate)}.pdf';
-      await Share.shareXFiles(
-        [XFile(file.path, mimeType: 'application/pdf')],
+      await SharePlus.instance.share(ShareParams(
+        files: [XFile(file.path, mimeType: 'application/pdf')],
         fileNameOverrides: [fileName],
         sharePositionOrigin: shareOrigin,
-      );
+      ));
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
