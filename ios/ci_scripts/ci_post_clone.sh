@@ -26,12 +26,9 @@ flutter pub get
 flutter pub global activate flutterfire_cli
 export PATH="$PATH:$HOME/.pub-cache/bin"
 
-# Install CocoaPods using Homebrew.
-export HOMEBREW_NO_AUTO_UPDATE=1 # disable homebrew's automatic updates.
-brew install cocoapods
+# iOS plugins come from Swift Package Manager. `flutter pub get` above
+# generated ios/Flutter/ephemeral/Packages, which Xcode resolves itself.
 
-# Install CocoaPods dependencies.
-cd ios && pod install # run `pod install` in the `ios` directory.
 echo "$FIREBASE_OPTIONS" | base64 --decode > "$CI_PRIMARY_REPOSITORY_PATH/lib/firebase_options.dart"
 
 echo "$FIREBASE_APP_ID" |  base64 --decode >  "$CI_PRIMARY_REPOSITORY_PATH/ios/firebase_app_id_file.json"
