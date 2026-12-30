@@ -10,7 +10,6 @@ $ brew install fvm
 $ fvm --version
 $ fvm install
 $ fvm flutter pub get
-$ brew install cocoapods
 $ fvm flutter emulators
 # 아래와 같이 개별적인 개발 환경에 따라 다르게 적용할 수 있습니다.
 # 2 available emulators:
