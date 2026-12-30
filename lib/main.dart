@@ -1,6 +1,6 @@
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:gussuri/about_me.dart';
@@ -73,6 +73,14 @@ class Gussuri extends StatelessWidget {
             ],
             debugShowCheckedModeBanner: false,
             theme: ThemeData(useMaterial3: false),
+            // table_calendar still uses package:flutter/material.dart, whose
+            // Theme and localizations are separate from material_ui's. Without
+            // this, its Theme.of falls back to a default theme and its
+            // MaterialLocalizations are missing. Remove this, and the legacy
+            // Theme and Material in calendar.dart, once table_calendar uses
+            // material_ui.
+            // ignore: deprecated_member_use
+            builder: (context, child) => MaterialUiCompatibilityBridge(child: child!),
             home: showOnboarding ? const AboutMe(isOnboarding: true) : const Base(),
           );
         });

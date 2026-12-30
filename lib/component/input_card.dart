@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class InputCard extends StatelessWidget {
   const InputCard({super.key, required this.form, required this.title});

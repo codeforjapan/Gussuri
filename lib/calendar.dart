@@ -1,5 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:flutter/material.dart';
+// table_calendar's header buttons use InkWell from package:flutter/material.dart
+// on Android, which needs a Material from that package, not from material_ui.
+// Remove this import, the legacy Theme and Material below, and the bridge in
+// main.dart once table_calendar uses material_ui.
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart' as legacy show InkSplash, Material, MaterialType, Theme;
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gussuri/component/title_box.dart';
 import 'package:gussuri/edit.dart';
@@ -100,106 +106,114 @@ class _CalendarState extends State<Calendar> {
   Widget _buildCalendar() {
     return SizedBox(
       height: isTablet(context) ? double.infinity : 400,
-      child: TableCalendar(
-        shouldFillViewport: true,
-        firstDay: kFirstDay,
-        lastDay: kToday,
-        focusedDay: _focusedDay,
-        headerStyle: HeaderStyle(
-          formatButtonVisible: false,
-          leftChevronIcon: _leftChevron,
-          rightChevronIcon: _rightChevron,
-          titleCentered: true,
-        ),
-        calendarStyle: const CalendarStyle(
-          outsideDaysVisible: false,
-        ),
-        calendarBuilders: CalendarBuilders(
-          defaultBuilder: (context, day, focusedDay) {
-            return const Text('');
-          },
-          outsideBuilder: (context, day, focusedDay) {
-            return const Text('');
-          },
-          todayBuilder: (context, day, focusedDay) {
-            return const Text('');
-          },
-          markerBuilder: (context, day, focusedDay) {
-            return const Text('');
-          },
-          singleMarkerBuilder: (context, day, focusedDay) {
-            return const Text('');
-          },
-          rangeHighlightBuilder: (context, day, focusedDay) {
-            final imgPath = _getImagePath(day);
-            final today = DateTime.now();
-            final todayDate =
-                DateTime(today.year, today.month, today.day);
-            final dayDate = DateTime(day.year, day.month, day.day);
-            if (dayDate.isBefore(todayDate) || dayDate == todayDate) {
-              return CustomCel(imgPath: imgPath, day: day.day);
-            }
-            return null;
-          },
-          selectedBuilder: (context, day, focusedDay) {
-            final imgPath = _getImagePath(day);
-            final imgOpacity =
-                imgPath == 'images/evaluation_default.jpg' ? 0.3 : 1.0;
-            return SizedBox(
-              width: 200,
-              height: 250,
-              child: Center(
-                child: Container(
-                  margin: const EdgeInsets.only(top: 2),
-                  decoration: BoxDecoration(
-                    color: selectedColor,
-                    borderRadius: BorderRadius.circular(14.0),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: <Widget>[
-                      Text(
-                        '${day.day}',
-                        style: const TextStyle().copyWith(
-                            fontSize: 13.0,
-                            fontWeight: FontWeight.bold),
+      // The legacy Theme from MaterialUiCompatibilityBridge is Material 3, so
+      // keep the Material 2 splash the header buttons had before.
+      child: legacy.Theme(
+        data: legacy.Theme.of(context).copyWith(splashFactory: legacy.InkSplash.splashFactory),
+        child: legacy.Material(
+          type: legacy.MaterialType.transparency,
+          child: TableCalendar(
+            shouldFillViewport: true,
+            firstDay: kFirstDay,
+            lastDay: kToday,
+            focusedDay: _focusedDay,
+            headerStyle: HeaderStyle(
+              formatButtonVisible: false,
+              leftChevronIcon: _leftChevron,
+              rightChevronIcon: _rightChevron,
+              titleCentered: true,
+            ),
+            calendarStyle: const CalendarStyle(
+              outsideDaysVisible: false,
+            ),
+            calendarBuilders: CalendarBuilders(
+              defaultBuilder: (context, day, focusedDay) {
+                return const Text('');
+              },
+              outsideBuilder: (context, day, focusedDay) {
+                return const Text('');
+              },
+              todayBuilder: (context, day, focusedDay) {
+                return const Text('');
+              },
+              markerBuilder: (context, day, focusedDay) {
+                return const Text('');
+              },
+              singleMarkerBuilder: (context, day, focusedDay) {
+                return const Text('');
+              },
+              rangeHighlightBuilder: (context, day, focusedDay) {
+                final imgPath = _getImagePath(day);
+                final today = DateTime.now();
+                final todayDate =
+                    DateTime(today.year, today.month, today.day);
+                final dayDate = DateTime(day.year, day.month, day.day);
+                if (dayDate.isBefore(todayDate) || dayDate == todayDate) {
+                  return CustomCel(imgPath: imgPath, day: day.day);
+                }
+                return null;
+              },
+              selectedBuilder: (context, day, focusedDay) {
+                final imgPath = _getImagePath(day);
+                final imgOpacity =
+                    imgPath == 'images/evaluation_default.jpg' ? 0.3 : 1.0;
+                return SizedBox(
+                  width: 200,
+                  height: 250,
+                  child: Center(
+                    child: Container(
+                      margin: const EdgeInsets.only(top: 2),
+                      decoration: BoxDecoration(
+                        color: selectedColor,
+                        borderRadius: BorderRadius.circular(14.0),
                       ),
-                      Container(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: ClipOval(
-                          child: Opacity(
-                              opacity: imgOpacity,
-                              child: Image(
-                                image: AssetImage(imgPath),
-                                width: 28,
-                                height: 28,
-                              )),
-                        ),
-                      )
-                    ],
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: <Widget>[
+                          Text(
+                            '${day.day}',
+                            style: const TextStyle().copyWith(
+                                fontSize: 13.0,
+                                fontWeight: FontWeight.bold),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: ClipOval(
+                              child: Opacity(
+                                  opacity: imgOpacity,
+                                  child: Image(
+                                    image: AssetImage(imgPath),
+                                    width: 28,
+                                    height: 28,
+                                  )),
+                            ),
+                          )
+                        ],
+                      ),
+                    ),
                   ),
-                ),
-              ),
-            );
-          },
+                );
+              },
+            ),
+            locale: _calendarLocale(Localizations.localeOf(context)),
+            selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
+            eventLoader: _getEventsForDay,
+            onDaySelected: _onDaySelected,
+            onPageChanged: (focusedDay) {
+              context.read<CalenderState>().loadMonth(focusedDay);
+              setState(() {
+                _rightChevron = isSameMonth(kToday, focusedDay)
+                    ? const Icon(Icons.chevron_right, color: Colors.grey)
+                    : const Icon(Icons.chevron_right);
+                _leftChevron = isSameMonth(kFirstDay, focusedDay)
+                    ? const Icon(Icons.chevron_left, color: Colors.grey)
+                    : const Icon(Icons.chevron_left);
+              });
+              _focusedDay = focusedDay;
+            },
+          ),
         ),
-        locale: _calendarLocale(Localizations.localeOf(context)),
-        selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
-        eventLoader: _getEventsForDay,
-        onDaySelected: _onDaySelected,
-        onPageChanged: (focusedDay) {
-          context.read<CalenderState>().loadMonth(focusedDay);
-          setState(() {
-            _rightChevron = isSameMonth(kToday, focusedDay)
-                ? const Icon(Icons.chevron_right, color: Colors.grey)
-                : const Icon(Icons.chevron_right);
-            _leftChevron = isSameMonth(kFirstDay, focusedDay)
-                ? const Icon(Icons.chevron_left, color: Colors.grey)
-                : const Icon(Icons.chevron_left);
-          });
-          _focusedDay = focusedDay;
-        },
       ),
     );
   }
