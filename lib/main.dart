@@ -5,6 +5,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:gussuri/about_me.dart';
 import 'package:gussuri/base.dart';
+import 'package:gussuri/helper/DeviceData.dart';
 import 'package:gussuri/utils.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -41,6 +42,7 @@ void main() async {
   };
   final prefs = await SharedPreferences.getInstance();
   final hasSeenOnboarding = prefs.getBool('hasSeenOnboarding') ?? false;
+  DeviceData.setRanBefore(hasSeenOnboarding);
   runApp(
     ChangeNotifierProvider(
       create: (context) => CalenderState(),
