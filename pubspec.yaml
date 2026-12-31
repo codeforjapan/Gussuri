@@ -5,7 +5,8 @@ publish_to: 'none'
 version: 1.0.7+1
 
 environment:
-  sdk: ">=3.2.0 <4.0.0"
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
 
 dependencies:
   flutter:
@@ -30,6 +31,8 @@ dependencies:
   flutter_secure_storage: ^10.3.4
   shared_preferences: ^2.3.0
   share_plus: ^13.3.1
+  material_ui: ^1.14.0
+  cupertino_ui: ^1.1.8
 
 dev_dependencies:
   flutter_test:
