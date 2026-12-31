@@ -68,5 +68,18 @@
   "summarySleepTime": "睡眠時間",
   "summaryHoursMinutes": "{hours}小時{minutes}分",
   "summaryHours": "{hours}小時",
-  "summaryTimes": "{count}次"
+  "summaryTimes": "{count}次",
+  "reminder": "通知",
+  "reminderEnable": "每天提醒我",
+  "reminderTime": "提醒時間",
+  "reminderNotPermitted": "尚未允許通知",
+  "reminderOpenSettings": "開啟設定",
+  "reminderNote": "記錄了昨晚的睡眠後，當天就不會提醒。開啟專注模式或勿擾模式等將通知靜音的設定時，通知可能不會發出聲音或顯示橫幅。在 Android 上，通知可能延遲送達。如果 60 天都沒有開啟本應用程式，提醒就會停止（開啟後會恢復）。",
+  "reminderChannelName": "每日提醒",
+  "reminderTitle": "睡眠記錄",
+  "reminderBody": "來記錄昨晚的睡眠吧",
+  "aboutMeReminderTitle": "別忘了記錄",
+  "aboutMeReminderBody": "每天{time}，我們會提醒您記錄睡眠。您隨時可以在「求助」的「通知」中更改時間。",
+  "aboutMeReminderOn": "開啟提醒",
+  "aboutMeReminderLater": "稍後再說"
 }

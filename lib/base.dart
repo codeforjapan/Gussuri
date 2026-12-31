@@ -3,6 +3,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gussuri/calendar.dart';
 import 'package:gussuri/component/header.dart';
 import 'package:gussuri/enums/TabItem.dart';
+import 'package:gussuri/helper/reminder.dart';
 import 'package:gussuri/home.dart';
 import 'package:gussuri/utils.dart';
 
@@ -25,6 +26,27 @@ class Base extends HookWidget {
       currentIndex.value = newIndex;
       currentTab.value = newTab;
     }
+
+    // A tapped reminder shows the home tab's first page, which then opens
+    // the input screen. Today's input screen, if open, is kept instead.
+    // Dialogs (say, a date picker) are on the root navigator, above all
+    // tabs, so they're closed first.
+    useEffect(() {
+      void showHome() {
+        if (context.mounted) {
+          Navigator.of(context, rootNavigator: true)
+              .popUntil((route) => route is! PopupRoute);
+        }
+        currentTab.value = TabItem.home;
+        currentIndex.value = TabItem.home.index;
+        final todayInput = Home.inputRouteName(DateTime.now());
+        _navigatorKeys[TabItem.home]?.currentState?.popUntil(
+            (route) => route.isFirst || route.settings.name == todayInput);
+      }
+
+      Reminder.openRequests.addListener(showHome);
+      return () => Reminder.openRequests.removeListener(showHome);
+    }, const []);
 
     void onNavTap(int index) {
       final selectedTab = TabItem.values[index];

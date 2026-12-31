@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:gussuri/base.dart';
 import 'package:gussuri/component/about_me_page.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+import 'package:gussuri/helper/reminder.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'gen_l10n/app_localizations.dart';
 
@@ -22,7 +24,9 @@ class _AboutMeState extends State<AboutMe> with SingleTickerProviderStateMixin {
   static final _staticSlide = const AlwaysStoppedAnimation<Offset>(Offset.zero);
   int _currentPage = 0;
 
-  static const int _totalPages = 8;
+  // Onboarding adds a last page that offers the morning reminder.
+  int get _totalPages => widget.isOnboarding ? 9 : 8;
+  bool get _isReminderPage => widget.isOnboarding && _currentPage == 8;
 
   static const List<List<Color>> _gradients = [
     [Color(0xFFFFF0C7), Color(0xFFFFE4A3)],
@@ -33,6 +37,7 @@ class _AboutMeState extends State<AboutMe> with SingleTickerProviderStateMixin {
     [Color(0xFF0D5DB5), Color(0xFF002F7A)],
     [Color(0xFF002F7A), Color(0xFF001637)],
     [Color(0xFF001637), Color(0xFF000A1F)],
+    [Color(0xFF000A1F), Color(0xFF0D5DB5)],
   ];
 
   @override
@@ -76,15 +81,47 @@ class _AboutMeState extends State<AboutMe> with SingleTickerProviderStateMixin {
         curve: Curves.easeInOut,
       );
     } else if (widget.isOnboarding) {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('hasSeenOnboarding', true);
-      if (mounted) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const Base()),
-        );
-      }
+      await _finishOnboarding();
     } else if (Navigator.canPop(context)) {
       Navigator.pop(context);
+    }
+  }
+
+  bool _finishing = false;
+
+  // Runs once, so a quick second tap can't push a second Base.
+  Future<void> _finishOnboarding() async {
+    if (_finishing) return;
+    _finishing = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('hasSeenOnboarding', true);
+    } catch (e, s) {
+      // Not stuck here: the buttons work again.
+      _finishing = false;
+      if (mounted) setState(() => _askingPermission = false);
+      FirebaseCrashlytics.instance.recordError(e, s);
+      return;
+    }
+    if (mounted) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const Base()),
+      );
+    }
+  }
+
+  bool _askingPermission = false;
+
+  Future<void> _turnOnReminder() async {
+    if (_finishing) return;
+    setState(() => _askingPermission = true);
+    try {
+      // Turned on only if the OS dialog is accepted.
+      if (await Reminder.requestPermission()) await Reminder.setEnabled(true);
+    } catch (e, s) {
+      FirebaseCrashlytics.instance.recordError(e, s);
+    } finally {
+      await _finishOnboarding();
     }
   }
 
@@ -92,6 +129,15 @@ class _AboutMeState extends State<AboutMe> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     final isLast = _currentPage == _totalPages - 1;
+    final dots = _DotIndicator(
+      total: _totalPages,
+      current: _currentPage,
+      onTap: (i) => _pageController.animateToPage(
+        i,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeInOut,
+      ),
+    );
 
     return Scaffold(
       body: Stack(
@@ -112,18 +158,10 @@ class _AboutMeState extends State<AboutMe> with SingleTickerProviderStateMixin {
                   constraints: const BoxConstraints(maxWidth: 700),
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(28, 0, 28, 28),
-                    child: Row(
+                    child: _isReminderPage ? _reminderButtons(l, dots) : Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        _DotIndicator(
-                          total: _totalPages,
-                          current: _currentPage,
-                          onTap: (i) => _pageController.animateToPage(
-                            i,
-                            duration: const Duration(milliseconds: 350),
-                            curve: Curves.easeInOut,
-                          ),
-                        ),
+                        dots,
                         ElevatedButton(
                           onPressed: _next,
                           style: ElevatedButton.styleFrom(
@@ -152,6 +190,51 @@ class _AboutMeState extends State<AboutMe> with SingleTickerProviderStateMixin {
           ),
         ],
       ),
+    );
+  }
+
+  /// The last onboarding page's buttons: turn the reminder on, or skip.
+  Widget _reminderButtons(AppLocalizations l, Widget dots) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton(
+            onPressed: _askingPermission ? null : _turnOnReminder,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.white,
+              foregroundColor: const Color(0xFF002153),
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(50),
+              ),
+              textStyle: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            child: Text(l.aboutMeReminderOn),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            dots,
+            TextButton(
+              // Left enabled while asking, in case the permission request
+              // never returns. _finishOnboarding runs only once.
+              onPressed: _finishOnboarding,
+              style: TextButton.styleFrom(
+                foregroundColor: Colors.white,
+                textStyle: const TextStyle(fontSize: 16),
+              ),
+              child: Text(l.aboutMeReminderLater),
+            ),
+          ],
+        ),
+      ],
     );
   }
 
@@ -225,12 +308,22 @@ class _AboutMeState extends State<AboutMe> with SingleTickerProviderStateMixin {
           slideAnimation: slide,
         );
       case 7:
-      default:
         return AboutMePage(
           title: l.aboutMePage8Title,
           description: l.aboutMePage8Body,
           illustration: const _ExportIllustration(),
           gradientColors: _gradients[7],
+          fadeAnimation: fade,
+          slideAnimation: slide,
+        );
+      case 8:
+      default:
+        const time = TimeOfDay(hour: Reminder.defaultHour, minute: Reminder.defaultMinute);
+        return AboutMePage(
+          title: l.aboutMeReminderTitle,
+          description: l.aboutMeReminderBody(time.format(context)),
+          illustration: const _ReminderIllustration(),
+          gradientColors: _gradients[8],
           fadeAnimation: fade,
           slideAnimation: slide,
         );
@@ -373,5 +466,15 @@ class _ExportIllustration extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = (MediaQuery.of(context).size.shortestSide * 0.33).clamp(100.0, 180.0);
     return Icon(Icons.file_download_outlined, size: s, color: Colors.white.withValues(alpha: 0.9));
+  }
+}
+
+class _ReminderIllustration extends StatelessWidget {
+  const _ReminderIllustration();
+
+  @override
+  Widget build(BuildContext context) {
+    final s = (MediaQuery.of(context).size.shortestSide * 0.33).clamp(100.0, 180.0);
+    return Icon(Icons.notifications_active_outlined, size: s, color: Colors.white.withValues(alpha: 0.9));
   }
 }

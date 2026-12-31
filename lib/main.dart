@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,6 +7,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:gussuri/about_me.dart';
 import 'package:gussuri/base.dart';
 import 'package:gussuri/helper/DeviceData.dart';
+import 'package:gussuri/helper/reminder.dart';
 import 'package:gussuri/utils.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -43,6 +45,15 @@ void main() async {
   final prefs = await SharedPreferences.getInstance();
   final hasSeenOnboarding = prefs.getBool('hasSeenOnboarding') ?? false;
   DeviceData.setRanBefore(hasSeenOnboarding);
+  try {
+    await Reminder.init();
+    // After the first frame, so the first screen doesn't wait for it: on
+    // Android each of the (up to 61) reminders takes a call to the platform.
+    WidgetsBinding.instance.addPostFrameCallback(
+        (_) => unawaited(Reminder.reschedule()));
+  } catch (e, s) {
+    FirebaseCrashlytics.instance.recordError(e, s);
+  }
   runApp(
     ChangeNotifierProvider(
       create: (context) => CalenderState(),

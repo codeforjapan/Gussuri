@@ -3,8 +3,8 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:gussuri/component/gradient_box.dart';
 import 'package:gussuri/enums/TabItem.dart';
-import 'package:gussuri/helper/DateKey.dart';
 import 'package:gussuri/helper/DeviceData.dart';
+import 'package:gussuri/helper/reminder.dart';
 import 'package:gussuri/input.dart';
 import 'dart:math' as math;
 import 'package:gussuri/utils.dart';
@@ -17,6 +17,10 @@ class Home extends StatefulWidget {
 
   const Home({super.key, this.updateIndex});
 
+  /// The route name of the input screen for [day] opened from this tab.
+  static String inputRouteName(DateTime day) =>
+      'input/${day.year}-${day.month}-${day.day}';
+
   @override
   State<Home> createState() => _HomeState();
 }
@@ -24,27 +28,69 @@ class Home extends StatefulWidget {
 class _HomeState extends State<Home> {
   bool? _checkLastNightSleep;
   String _tips = '';
+  late final AppLifecycleListener _lifecycle;
+  String? _checkedDay;
+
+  static String _dayKey(DateTime day) => '${day.year}'
+      '${day.month.toString().padLeft(2, '0')}'
+      '${day.day.toString().padLeft(2, '0')}';
+  static String _today() => _dayKey(DateTime.now());
+
+  // The day may have changed while the app was in the background.
+  void _checkIfNewDay() {
+    if (_checkedDay != _today()) checkLastNightSleep();
+  }
 
   Future<void> checkLastNightSleep() async {
+    // One moment for the whole check, so the day can't change partway.
+    final day = DateTime.now();
+    _checkedDay = _dayKey(day);
     try {
       final orderSnap = await FirebaseFirestore.instance
           .collection(await DeviceData.getDeviceUniqueId())
-          .doc(DateKey.year())
-          .collection(DateKey.month())
-          .doc(DateKey.day())
+          .doc('${day.year}')
+          .collection(day.month.toString().padLeft(2, '0'))
+          .doc(day.day.toString().padLeft(2, '0'))
           .get();
+      bool recorded;
+      try {
+        orderSnap.get('dysfunction');
+        recorded = true;
+      } on StateError {
+        recorded = false;
+      }
+      // This check's own result, not the field, which may still hold an
+      // earlier day's.
+      if (recorded) Reminder.markRecorded(day);
       if (!mounted) return;
-      setState(() {
-        try {
-          orderSnap.get('dysfunction');
-          _checkLastNightSleep = true;
-        } on StateError {
-          _checkLastNightSleep = false;
-        }
-      });
+      setState(() => _checkLastNightSleep = recorded);
     } catch (_) {
       if (mounted) setState(() => _checkLastNightSleep = false);
     }
+  }
+
+  /// A tapped reminder opens the input screen, unless today is recorded or
+  /// today's input screen is already open (it is kept, with what was typed).
+  Future<void> _openInputIfRequested() async {
+    if (!Reminder.takePendingOpen()) return;
+    await checkLastNightSleep();
+    if (!mounted || _checkLastNightSleep != false) return;
+    if (ModalRoute.of(context)?.isCurrent == false) return;
+    _openInput();
+  }
+
+  void _openInput() {
+    final now = DateTime.now();
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        settings: RouteSettings(name: Home.inputRouteName(now)),
+        builder: (context) => Input(
+          now,
+          nextPage: Home(updateIndex: widget.updateIndex),
+        ),
+      ),
+    );
   }
 
   Future<void> getTips() async {
@@ -64,8 +110,21 @@ class _HomeState extends State<Home> {
   void initState() {
     super.initState();
     Provider.of<CalenderState>(context, listen: false).loadEvents();
-    checkLastNightSleep();
+    Reminder.openRequests.addListener(_openInputIfRequested);
+    _lifecycle = AppLifecycleListener(onResume: _checkIfNewDay);
+    checkLastNightSleep().then((_) {
+      if (mounted && Reminder.takePendingOpen() && _checkLastNightSleep == false) {
+        _openInput();
+      }
+    });
     getTips();
+  }
+
+  @override
+  void dispose() {
+    Reminder.openRequests.removeListener(_openInputIfRequested);
+    _lifecycle.dispose();
+    super.dispose();
   }
 
   @override
@@ -149,21 +208,7 @@ class _HomeState extends State<Home> {
                                       fontWeight: FontWeight.bold,
                                     ),
                                   ),
-                                  onPressed: _checkLastNightSleep == false
-                                      ? () {
-                                          Navigator.push(
-                                            context,
-                                            MaterialPageRoute(
-                                              builder: (context) => Input(
-                                                DateTime.now(),
-                                                nextPage: Home(
-                                                  updateIndex: widget.updateIndex,
-                                                ),
-                                              ),
-                                            ),
-                                          );
-                                        }
-                                      : null,
+                                  onPressed: _checkLastNightSleep == false ? _openInput : null,
                                   child: Text(localizations.record),
                                 ),
                               ),
@@ -227,15 +272,7 @@ class _HomeState extends State<Home> {
                               borderRadius: BorderRadius.circular(50)),
                           textStyle: const TextStyle(
                               fontSize: 30, fontWeight: FontWeight.bold)),
-                      onPressed: _checkLastNightSleep == false
-                          ? () {
-                              Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                      builder: (context) =>
-                                          Input(DateTime.now(), nextPage: Home(updateIndex: widget.updateIndex))));
-                            }
-                          : null,
+                      onPressed: _checkLastNightSleep == false ? _openInput : null,
                       child: Text(localizations.record),
                     )
                 ),
