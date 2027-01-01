@@ -76,5 +76,19 @@
   "summaryHours": "{hours}時間",
   "@summaryHours": {"placeholders": {"hours": {"type": "int"}}},
   "summaryTimes": "{count}回",
-  "@summaryTimes": {"placeholders": {"count": {"type": "int"}}}
+  "@summaryTimes": {"placeholders": {"count": {"type": "int"}}},
+  "reminder": "通知",
+  "reminderEnable": "毎日お知らせする",
+  "reminderTime": "時刻",
+  "reminderNotPermitted": "通知が許可されていません",
+  "reminderOpenSettings": "設定を開く",
+  "reminderNote": "昨夜の睡眠を記録した日は、お知らせしません。集中モードやおやすみモードなど、通知を抑える設定にしている間は、音やバナーが出ないことがあります。Android では、遅れて届くことがあります。アプリを60日間開かないと、お知らせは止まります（開くと再開します）。",
+  "reminderChannelName": "毎日のお知らせ",
+  "reminderTitle": "睡眠の記録",
+  "reminderBody": "昨夜の睡眠を記録しよう",
+  "aboutMeReminderTitle": "記録を忘れないように",
+  "aboutMeReminderBody": "毎日{time}に、睡眠の記録を忘れないようお知らせします。時刻はヘルプの「通知」からいつでも変えられます。",
+  "@aboutMeReminderBody": {"placeholders": {"time": {"type": "String"}}},
+  "aboutMeReminderOn": "通知を受け取る",
+  "aboutMeReminderLater": "あとで"
 }

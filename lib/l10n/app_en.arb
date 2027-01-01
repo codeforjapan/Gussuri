@@ -68,5 +68,18 @@
   "summarySleepTime": "Sleep time",
   "summaryHoursMinutes": "{hours}h {minutes}m",
   "summaryHours": "{hours}h",
-  "summaryTimes": "{count, plural, =1{once} other{{count} times}}"
+  "summaryTimes": "{count, plural, =1{once} other{{count} times}}",
+  "reminder": "Notifications",
+  "reminderEnable": "Remind me every day",
+  "reminderTime": "Time",
+  "reminderNotPermitted": "Notifications are not allowed",
+  "reminderOpenSettings": "Open Settings",
+  "reminderNote": "You won't be reminded on days when you've already recorded last night's sleep. While notifications are silenced, for example by Focus or Do Not Disturb, reminders may come without a sound or banner. On Android, they may arrive late. If you don't open the app for 60 days, reminders stop until you open it again.",
+  "reminderChannelName": "Daily reminder",
+  "reminderTitle": "Sleep record",
+  "reminderBody": "Time to record last night's sleep",
+  "aboutMeReminderTitle": "Don't forget to record",
+  "aboutMeReminderBody": "We'll remind you to record your sleep every day at {time}. You can change the time anytime under Help > Notifications.",
+  "aboutMeReminderOn": "Turn on reminders",
+  "aboutMeReminderLater": "Not now"
 }

@@ -4,6 +4,7 @@ import 'package:gussuri/about_me.dart';
 import 'package:gussuri/component/title_box.dart';
 import 'package:gussuri/helper/DeviceData.dart';
 import 'package:gussuri/privacy_policy.dart';
+import 'package:gussuri/reminder_settings.dart';
 import 'package:gussuri/terms_of_service.dart';
 import 'gen_l10n/app_localizations.dart';
 
@@ -28,6 +29,7 @@ class _HelpState extends State<Help> {
     final localizations = AppLocalizations.of(context)!;
     final List<Map<String, dynamic>> listItems = [
       {"title": localizations.helpHowToUse, "link": const AboutMe()},
+      {"title": localizations.reminder, "link": const ReminderSettings()},
       {"title": localizations.helpPrivacyPolicy, "link": const PrivacyPolicy()},
       {"title": localizations.helpTermsOfService, "link": const TermsOfService()},
     ];

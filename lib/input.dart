@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -10,6 +11,7 @@ import 'package:gussuri/component/slide_button.dart';
 import 'package:gussuri/component/submit_button.dart';
 import 'package:gussuri/component/title_box.dart';
 import 'package:gussuri/helper/DeviceData.dart';
+import 'package:gussuri/helper/reminder.dart';
 import 'package:gussuri/utils.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -82,8 +84,23 @@ class _InputState extends State<Input> {
     final ref = yearRef
         .collection(_targetDays[1])
         .doc(_targetDays[2]);
-    await yearRef.set({'year': int.parse(_targetDays[0])}, SetOptions(merge: true));
-    await ref.set(_sleepyData);
+    // Before saving: offline, set() doesn't finish until back online, and
+    // this screen may be closed meanwhile (say, by a tapped reminder).
+    final now = DateTime.now();
+    final day = widget.selectedDay;
+    final marked =
+        day.year == now.year && day.month == now.month && day.day == now.day
+            ? Reminder.markRecorded(day)
+            : Future<int?>.value(null);
+    try {
+      await yearRef.set({'year': int.parse(_targetDays[0])}, SetOptions(merge: true));
+      await ref.set(_sleepyData);
+    } catch (_) {
+      // Not saved (say, rejected), so today's reminder should still come.
+      final markedDay = await marked;
+      if (markedDay != null) unawaited(Reminder.unmarkRecorded(markedDay));
+      rethrow;
+    }
     if (!mounted) return;
     Provider.of<CalenderState>(context, listen: false)
         .upsertEvent(widget.selectedDay, Event(_sleepyData, ref.path));
@@ -93,14 +110,12 @@ class _InputState extends State<Input> {
         (_) => false);
   }
 
-  final timePickerKey =
-      const GlobalObjectKey<TimePickerState>('__TIME_PICKER_KEY__');
-  final timePickerKeySecond =
-      const GlobalObjectKey<TimePickerState>('__TIME_PICKER_KEY2__');
-  final imageBoxKey =
-      const GlobalObjectKey<ImageButtonState>('__IMAGE_BOX_KEY__');
-  final imageBoxKeySecond =
-      const GlobalObjectKey<ImageButtonState>('__IMAGE_BOX_KEY2__');
+  // Per screen, since a tapped reminder can open a second input screen while
+  // one is still open in another tab.
+  final timePickerKey = GlobalKey<TimePickerState>();
+  final timePickerKeySecond = GlobalKey<TimePickerState>();
+  final imageBoxKey = GlobalKey<ImageButtonState>();
+  final imageBoxKeySecond = GlobalKey<ImageButtonState>();
 
   void _onSubmit() {
     timePickerKey.currentState?.finalizeChanges();

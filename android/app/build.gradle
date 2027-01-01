@@ -17,10 +17,13 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace "com.gussuri"
-    compileSdkVersion flutter.compileSdkVersion
+    // flutter_local_notifications 23 needs 37. targetSdk stays at Flutter's default.
+    compileSdkVersion 37
     ndkVersion = "28.2.13676358"
 
     compileOptions {
+        // Needed by flutter_local_notifications for scheduled notifications.
+        coreLibraryDesugaringEnabled true
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
@@ -65,4 +68,5 @@ flutter {
 
 dependencies {
     implementation "org.jetbrains.kotlin:kotlin-stdlib:2.4.20"
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'
 }
